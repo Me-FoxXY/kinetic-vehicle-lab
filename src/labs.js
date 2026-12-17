@@ -1,0 +1,665 @@
+import "./labs.css";
+import { sequence, corners, gauges } from "./physics/brake-service.js";
+import { analysisPanel } from "./analysis-panel.js";
+import { dynoPanel, download } from "./dyno-panel.js";
+import { defaultsRoad } from "./physics/vehicle.js";
+const $ = (id) => document.getElementById(id);
+const f = (x, d = 1) =>
+  Number.isFinite(x) ? (Math.abs(x) < 0.5 * 10 ** -d ? 0 : x).toFixed(d) : "—";
+const row = (label, v, unit = "") =>
+  `<div><span>${label}</span><b>${v} <small>${unit}</small></b></div>`;
+const choices = {
+  view: ["Chassis", "Body", "Exploded", "Cutaway", "Chase", "Cockpit"],
+  propulsion: ["Combustion", "Hybrid", "Electric"],
+  course: ["Bench", "Straight", "Bends"],
+  drive: ["RWD", "FWD", "AWD"],
+  suspension: ["wishbone", "strut"],
+  surface: ["asphalt", "concrete", "gravel", "snow", "ice"],
+  weather: ["dry", "rain", "storm"],
+};
+const groups = [
+  [
+    "Motor & battery",
+    [
+      ["motorNm", "Peak motor torque", 80, 550, 5, "N·m"],
+      ["motorKW", "Peak motor power", 40, 300, 5, "kW"],
+      ["reduction", "Motor reduction", 1, 4, 0.1, ":1"],
+      ["packKWh", "Usable capacity", 5, 120, 1, "kWh"],
+      ["charge", "Set charge", 0, 100, 1, "%"],
+      ["regen", "Regen share", 0, 100, 1, "%"],
+      ["blend", "Hybrid electric demand", 0, 100, 1, "%"],
+    ],
+  ],
+  [
+    "Alignment & suspension",
+    [
+      ["camber", "Static camber", -5, 4, 0.1, "°"],
+      ["caster", "Caster", 0, 12, 0.5, "°"],
+      ["toe", "Toe per wheel", -1, 1, 0.05, "°"],
+    ],
+  ],
+  [
+    "Tyre & differential setup",
+    [
+      ["pressure", "Cold gauge pressure", 150, 320, 5, "kPa"],
+      ["air", "Ambient temperature", -15, 45, 1, "°C"],
+      ["lsd", "LSD transfer limit", 0, 400, 5, "N·m"],
+      ["frontSplit", "AWD front share", 15, 85, 5, "%"],
+    ],
+  ],
+  [
+    "Transmission",
+    [
+      ["final", "Final drive", 2, 5, 0.01, ""],
+      ["efficiency", "Gear efficiency", 75, 100, 1, "%"],
+      ["capacity", "Clutch capacity", 100, 1000, 10, "N·m"],
+    ],
+  ],
+  [
+    "Gear ratios",
+    [
+      [2.9, 4.2],
+      [1.9, 2.85],
+      [1.41, 1.89],
+      [1.09, 1.4],
+      [0.88, 1.08],
+      [0.55, 0.87],
+    ].map(([lo, hi], i) => [
+      "ratio" + (i + 1),
+      "Gear " + (i + 1),
+      lo,
+      hi,
+      0.01,
+      ":1",
+    ]),
+  ],
+  [
+    "Chassis",
+    [
+      ["mass", "Vehicle mass", 1000, 2600, 10, "kg"],
+      ["front", "Front weight", 35, 65, 1, "%"],
+      ["cg", "CG height", 0.3, 0.8, 0.01, "m"],
+      ["wheelbase", "Wheelbase", 2.3, 3.2, 0.01, "m"],
+      ["track", "Track width", 1.45, 1.95, 0.01, "m"],
+      ["spring", "Spring rate", 18, 85, 1, "kN/m"],
+      ["damping", "Damping", 1, 8, 0.1, "kN·s/m"],
+    ],
+  ],
+  [
+    "Tyres & brakes",
+    [
+      ["grip", "Grip coefficient", 0.15, 1.5, 0.05, ""],
+      ["radius", "Rolling radius", 0.28, 0.39, 0.005, "m"],
+      ["rolling", "Rolling resistance", 0.005, 0.035, 0.001, ""],
+      ["brakeMax", "Mean brake limit", 600, 2800, 50, "N·m"],
+      ["bias", "Front bias", 40, 80, 1, "%"],
+    ],
+  ],
+  [
+    "Air & road",
+    [
+      ["grade", "Road grade", -12, 12, 0.5, "%"],
+      ["drag", "Drag coefficient", 0.18, 0.7, 0.01, ""],
+      ["area", "Frontal area", 1.5, 3, 0.05, "m²"],
+      ["downforce", "Downforce coefficient", 0, 1, 0.01, ""],
+    ],
+  ],
+];
+const pedals = [
+  ["throttle", "Throttle", 0, 100, 1, "%"],
+  ["brake", "Brake", 0, 100, 1, "%"],
+  ["steer", "Steering", -30, 30, 0.5, "°"],
+  ["clutch", "Clutch engagement", 0, 100, 1, "%"],
+];
+function slider([k, name, min, max, step, unit]) {
+  return `<label class="lab-slider" for="road-${k}">${name}<output id="val-${k}">${defaultsRoad[k]} ${unit}</output><input id="road-${k}" type="range" min="${min}" max="${max}" step="${step}" value="${defaultsRoad[k]}" aria-label="${name}"></label>`;
+}
+export function setupLabs(
+  scene,
+  getEngine,
+  send,
+  monitor,
+  closePanels,
+  applyTune,
+) {
+  const studio = document.querySelector(".studio"),
+    top = document.querySelector(".topbar");
+  top
+    .querySelector(".engine-title")
+    .insertAdjacentHTML(
+      "afterend",
+      `<nav class="labs" aria-label="Simulation workspace">${["Engine", "Dyno", "Drivetrain", "Vehicle", "Analysis"].map((n) => `<button data-lab="${n.toLowerCase()}" aria-pressed="${n === "Engine"}" disabled>${n}</button>`).join("")}</nav>`,
+    );
+  $("settings-toggle").insertAdjacentHTML(
+    "afterend",
+    '<button id="road-setup" hidden>Vehicle setup</button>',
+  );
+  studio.insertAdjacentHTML(
+    "beforeend",
+    `<section id="analysis" hidden></section><section id="dyno" hidden></section>
+ <section id="road" hidden>
+ <aside class="road-left glass">
+ <div class="lab-kicker" id="road-title"></div>
+ <div class="drive-view"><select id="driving-camera" aria-label="Driving camera"><option>Chassis</option><option>Body</option><option>Exploded</option><option>Cutaway</option><option>Chase</option><option>Cockpit</option></select><select id="course-select" aria-label="Test course"><option>Bench</option><option>Straight</option><option>Bends</option></select></div>
+ <div class="road-speed"><strong id="velocity">0.0</strong> km/h <b id="gear-badge">1</b></div>
+ <div class="rpm-track"><i id="road-needle"></i></div>
+ <div id="road-state" role="status"></div>
+ <div class="road-rows" id="live-road"></div>
+ <div class="lab-row"><button id="recenter">Recenter</button><button id="log">CSV ↓</button></div>
+ </aside>
+ <aside class="road-right glass">
+ <div class="lab-kicker" id="detail-title"></div>
+ <div id="wheel-data"></div>
+ <div class="road-rows" id="road-details"></div>
+ <canvas width="420" height="172" id="path" aria-label="Vehicle path in world coordinates"></canvas>
+ <div id="path-caption"></div>
+ </aside>
+ <div id="dash" hidden></div>
+ <div class="road-dock glass">
+ <div class="lab-row road-actions">
+ <button class="accent" id="go">Launch</button><button id="hard-stop">Brake test</button><button id="bump">Road bump</button>
+ <button id="center-wheel">Straighten</button><button id="road-pause">Pause</button>
+ <button id="road-reset" title="Restart the road test using the current engine and vehicle settings">Reset test</button>
+ <select id="road-speed" aria-label="Road simulation speed"><option value="1">1×</option><option value=".25">0.25×</option><option value=".05">0.05×</option></select>
+ <span id="road-time"></span>
+ </div>
+ <div class="pedals">${pedals.map(slider).join("")}<label>Gear<select id="gear"><option value="auto">Auto</option>${[-1, 0, 1, 2, 3, 4, 5, 6].map((x) => `<option value="${x}">${x === -1 ? "R" : x || "N"}</option>`).join("")}</select></label>
+ <label class="assist"><input type="checkbox" id="assist" checked>Auto clutch</label></div>
+ </div>
+ <aside class="glass drawer" id="road-drawer" hidden>
+ <div class="drawer-heading"><h2>Vehicle setup</h2><button id="close-road" aria-label="Close vehicle setup">✕</button></div>
+ <div class="model-select">${Object.entries(choices)
+   .map(
+     ([k, opts], i) =>
+       `<label>${["View", "Powertrain", "Test road", "Drive", "Front suspension", "Surface", "Weather"][i]}<select id="option-${k}">${opts.map((v) => `<option value="${v}">${v === "strut" ? "MacPherson" : v === "wishbone" ? "Double wishbone" : v}</option>`).join("")}</select></label>`,
+   )
+   .join("")}</div>
+ <details class="settings-group" id="brake-bay"><summary>Workshop · brakes</summary>
+ <p class="hint">Stop on the bench. Opening this bay shows the chassis. Remove the wheel, caliper, pads and disc in order. Install in reverse.</p>
+ <div class="model-select"><label>Corner<select id="bay-wheel">${corners.map((c, i) => `<option value="${i}">${c}</option>`).join("")}</select></label>
+ <label>Component<select id="bay-part">${sequence.map((c) => `<option>${c}</option>`).join("")}</select></label></div>
+ <div id="bay-stack"></div>
+ <label class="bay-size">Replacement · mm <input id="bay-size" type="number" step=".01" min="0" max="40" value="12"></label>
+ <p class="hint" id="bay-spec"></p>
+ <div class="lab-row">${["Remove", "Measure", "Replace", "Install"].map((action) => `<button data-service-brake="${action}">${action}</button>`).join("")}</div>
+ <p class="hint" id="bay-note" role="status"></p></details>
+ <label class="fuel-switch"><input id="option-vectors" type="checkbox"> Wheel load, drag and downforce arrows</label>
+ <div class="lab-row aids">${["abs", "tc", "esc"].map((k) => `<label><input id="option-${k}" type="checkbox">${k.toUpperCase()}</label>`).join("")}</div>
+ <p class="hint">Changes apply live. Reset test reloads the engine and keeps this setup.</p>
+ ${groups.map(([title, items]) => `<details class="settings-group"><summary>${title}</summary>${items.map(slider).join("")}</details>`).join("")}
+ <button class="full-button" id="default-road">Restore vehicle defaults</button>
+ </aside></section>`,
+  );
+  const worker = new Worker(
+    new URL("./physics/lab-worker.js", import.meta.url),
+    { type: "module" },
+  );
+  const post = (type, value) => worker.postMessage({ type, value });
+  const analysis = analysisPanel($("analysis"), (tune) => {
+    show("engine");
+    applyTune(tune);
+  });
+  const dyno = dynoPanel($("dyno"), getEngine);
+  let mode = "engine",
+    resume = false,
+    car,
+    initialized = false,
+    settings = { ...defaultsRoad },
+    lastUI = 0,
+    trail = [];
+  const road = () => mode === "vehicle" || mode === "drivetrain";
+  const inputs = pedals.concat(groups.flatMap((g) => g[1]));
+  for (const k of Object.keys(choices))
+    $("option-" + k).onchange = (e) => apply({ [k]: e.target.value });
+  for (const k of ["abs", "tc", "esc", "vectors"])
+    $("option-" + k).onchange = (e) => apply({ [k]: e.target.checked });
+  $("driving-camera").onchange = (e) => apply({ view: e.target.value });
+  $("course-select").onchange = (e) => apply({ course: e.target.value });
+  $("brake-bay").ontoggle = () => {
+    if (!$("brake-bay").open) return;
+    if (mode === "drivetrain") {
+      show("vehicle");
+      $("road-drawer").hidden = false;
+    }
+    apply({ view: "Chassis", course: "Bench" });
+  };
+  function spec() {
+    const g = gauges[$("bay-part").value];
+    $("bay-size").disabled = !g;
+    $("bay-size").value = g?.nominal ?? "";
+    $("bay-spec").textContent = g
+      ? "Nominal " + g.nominal + " mm · range " + g.min + "–" + g.max + " mm"
+      : "Select Pads or Disc for thickness checks.";
+    for (const b of document.querySelectorAll("[data-service-brake]"))
+      b.disabled =
+        !g && ["Measure", "Replace"].includes(b.dataset.serviceBrake);
+  }
+  spec();
+  $("bay-part").onchange = spec;
+  $("bay-wheel").onchange = () => {
+    if (car) render(car);
+  };
+  for (const b of document.querySelectorAll("[data-service-brake]"))
+    b.onclick = () =>
+      post("serviceBrake", {
+        action: b.dataset.serviceBrake,
+        corner: +$("bay-wheel").value,
+        part: $("bay-part").value,
+        mm: $("bay-size").valueAsNumber,
+      });
+  const held = new Set();
+  const mapping = {
+    KeyW: "throttle",
+    ArrowUp: "throttle",
+    KeyS: "brake",
+    ArrowDown: "brake",
+    KeyA: "left",
+    ArrowLeft: "left",
+    KeyD: "right",
+    ArrowRight: "right",
+  };
+  function pedalsFromKeys() {
+    apply({
+      throttle: held.has("throttle") && !held.has("brake") ? 85 : 0,
+      brake: held.has("brake") ? 85 : 0,
+      steer:
+        (Number(held.has("left")) - Number(held.has("right"))) *
+        Math.max(3, 20 - (car?.speed ?? 0) * 0.28),
+    });
+  }
+  document.addEventListener("keydown", (e) => {
+    if (
+      !road() ||
+      e.ctrlKey ||
+      e.altKey ||
+      !mapping[e.code] ||
+      e.target.closest("input:not([type=range]),textarea,select") ||
+      (e.target.closest("input") && e.code.startsWith("Arrow")) ||
+      document.querySelector("dialog[open]")
+    )
+      return;
+    e.preventDefault();
+    if (e.repeat) return;
+    held.add(mapping[e.code]);
+    pedalsFromKeys();
+  });
+  document.addEventListener("keyup", (e) => {
+    if (held.delete(mapping[e.code])) pedalsFromKeys();
+  });
+  window.addEventListener("blur", () => {
+    if (held.size) {
+      held.clear();
+      pedalsFromKeys();
+    }
+  });
+  function sync() {
+    $("driving-camera").value = settings.view;
+    $("course-select").value = settings.course;
+
+    for (const k of Object.keys(choices)) $("option-" + k).value = settings[k];
+    for (const k of ["abs", "tc", "esc", "vectors"])
+      $("option-" + k).checked = settings[k];
+    $("road-frontSplit").disabled = settings.drive !== "AWD";
+    for (const [k, , , , , unit] of inputs) {
+      $("road-" + k).value = settings[k];
+      $("val-" + k).textContent = settings[k] + " " + unit;
+    }
+    const ev = settings.propulsion === "Electric";
+    for (const o of $("gear").options) {
+      if (+o.value > 1) o.hidden = o.disabled = ev;
+      if (o.value === "1") o.textContent = ev ? "D" : "1";
+    }
+    $("gear").value = settings.auto ? "auto" : settings.gear;
+    $("assist").checked = settings.auto || settings.assist;
+    $("assist").disabled = settings.auto;
+    $("road-clutch").disabled =
+      settings.propulsion === "Electric" || settings.auto || settings.assist;
+    $("road-blend").disabled = settings.propulsion !== "Hybrid";
+    $("assist").disabled ||= settings.propulsion === "Electric";
+  }
+  function apply(values) {
+    if (
+      ["Chase", "Cockpit"].includes(values.view) &&
+      settings.course === "Bench"
+    )
+      values.course = "Straight";
+    if (values.propulsion === "Electric" && settings.gear > 0) values.gear = 1;
+    Object.assign(settings, values);
+    sync();
+    post("drive", values);
+  }
+  function reset() {
+    Object.assign(settings, { throttle: 0, brake: 0, steer: 0 });
+    sync();
+    trail = [];
+    car = null;
+    initialized = true;
+    post("resetRoad", { seed: getEngine(), settings });
+  }
+  function show(next) {
+    if (mode === next) return;
+    if (held.size) {
+      held.clear();
+      pedalsFromKeys();
+    }
+    monitor().reset();
+    const wasRoad = road();
+    if (mode === "engine") {
+      resume = getEngine()?.running;
+      send("running", false);
+      closePanels();
+    }
+    if (mode === "analysis") analysis.close();
+    mode = next;
+    studio.dataset.lab = mode;
+    const driving = road();
+    $("monitor-open").hidden = mode === "dyno" || mode === "analysis";
+    $("analysis").hidden = mode !== "analysis";
+    if (mode === "analysis") analysis.open(getEngine());
+    $("dyno").hidden = mode !== "dyno";
+    $("road").hidden = !driving;
+    $("settings-toggle").hidden = mode !== "engine";
+    $("road-setup").hidden = !driving;
+    $("road-drawer").hidden = true;
+    document
+      .querySelectorAll("[data-lab]:is(button)")
+      .forEach((b) => b.setAttribute("aria-pressed", b.dataset.lab === mode));
+    if (wasRoad && !driving) {
+      post("active", false);
+      scene?.road(null, null);
+    }
+    if (mode === "engine") {
+      scene?.update(getEngine());
+      send("running", Boolean(resume));
+    }
+    if (mode === "dyno") dyno();
+    if (driving) {
+      $("road-title").textContent =
+        mode === "vehicle" ? "VEHICLE DYNAMICS" : "POWERTRAIN";
+      $("detail-title").textContent =
+        mode === "vehicle" ? "WHEEL LOAD & SLIP" : "TORQUE TRANSFER";
+      if (!initialized) reset();
+      if (car) {
+        scene?.road(car, mode);
+        render(car);
+      }
+      post("active", true);
+    }
+  }
+  const tabs = top.querySelectorAll("button[data-lab]");
+  tabs.forEach((b) => (b.onclick = () => show(b.dataset.lab)));
+  for (const [key] of inputs)
+    $("road-" + key).oninput = (e) => apply({ [key]: Number(e.target.value) });
+  $("gear").onchange = (e) =>
+    apply(
+      e.target.value === "auto"
+        ? { auto: true, assist: true }
+        : { gear: Number(e.target.value), auto: false },
+    );
+  $("assist").onchange = (e) => apply({ assist: e.target.checked });
+  $("road-setup").onclick = () => {
+    $("road-drawer").hidden = !$("road-drawer").hidden;
+    $("road-drawer").scrollTop = 0;
+  };
+  $("close-road").onclick = () => ($("road-drawer").hidden = true);
+  $("default-road").onclick = () => {
+    settings = { ...defaultsRoad };
+    reset();
+  };
+  $("road-reset").onclick = reset;
+  $("road-pause").onclick = () => post("pause");
+  $("road-speed").onchange = (e) => post("scale", Number(e.target.value));
+  $("go").onclick = () => {
+    if (car?.stopped) {
+      apply({ brake: 0, throttle: 0 });
+      post("restart");
+      return;
+    }
+    apply({ brake: 0, throttle: 70 });
+    if (car && !car.playing) post("pause");
+  };
+  $("hard-stop").onclick = () => {
+    apply({ brake: 75, throttle: 0 });
+    if (car && !car.playing) post("pause");
+  };
+  $("bump").onclick = () => post("bump");
+  $("center-wheel").onclick = () => apply({ steer: 0 });
+  $("recenter").onclick = () => {
+    if (car) scene?.road(car, mode, true);
+  };
+  $("log").onclick = () => post("download");
+  function path(s) {
+    const c = $("path"),
+      ctx = c.getContext("2d");
+    if (
+      !trail.length ||
+      Math.hypot(s.x - trail.at(-1).x, s.y - trail.at(-1).y) > 0.1
+    )
+      trail.push({ x: s.x, y: s.y });
+    if (trail.length > 500) trail.shift();
+    const xx = trail.map((v) => v.x),
+      yy = trail.map((v) => v.y),
+      l = Math.min(...xx),
+      r = Math.max(...xx),
+      b = Math.min(...yy),
+      t = Math.max(...yy);
+    const scale = Math.min(390 / Math.max(10, r - l), 145 / Math.max(4, t - b));
+    const point = (a) => [
+      210 + (a.x - (l + r) / 2) * scale,
+      86 - (a.y - (b + t) / 2) * scale,
+    ];
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.beginPath();
+    for (const a of trail) ctx.lineTo(...point(a));
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#83c9d6";
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(...point(s), 6, 0, 2 * Math.PI);
+    ctx.fillStyle = "#ffc17d";
+    ctx.fill();
+    $("path-caption").textContent =
+      "Path · " + f(s.distance, 0) + " m travelled";
+  }
+  function render(s) {
+    const drive = mode === "drivetrain",
+      p = s.p,
+      w = s.wheels,
+      deg = 180 / Math.PI;
+    const pack = s.pack,
+      ev = p.propulsion === "Electric",
+      rpm = ev ? Math.abs(pack.rpm) : s.rpm;
+    $("bay-note").textContent = s.serviceNote;
+    const depth = w[+$("bay-wheel").value].parts.depth;
+    $("bay-stack").innerHTML = sequence
+      .map(
+        (name, i) => `<span class="${i < depth ? "out" : ""}">${name}</span>`,
+      )
+      .join("");
+    for (const id of ["road-pause", "hard-stop", "bump"])
+      $(id).disabled = s.locked;
+    const gear = p.gear === -1 ? "R" : !p.gear ? "N" : ev ? "D" : p.gear;
+    $("dash").hidden = drive || !["Chase", "Cockpit"].includes(p.view);
+    $("dash").innerHTML =
+      "<strong>" +
+      f(s.speed, 0) +
+      "</strong> km/h <b>" +
+      gear +
+      "</b> " +
+      f(rpm, 0) +
+      " rpm · " +
+      (ev
+        ? f(pack.soc * 100) + "% SOC"
+        : f(s.engine.thermal.coolant - 273.15, 0) + " °C") +
+      " <small>W A S D · drive</small>";
+    $("velocity").textContent = f(s.speed);
+    $("camera-list").value = p.view;
+    $("small-name").textContent =
+      (ev ? "EV" : s.engine.config.model) + " · " + p.drive;
+    $("small-speed").textContent = f(s.speed) + " km/h";
+    $("small-extra").textContent =
+      gear + "  /  " + (ev ? f(pack.soc * 100, 1) + "%" : f(rpm, 0) + " RPM");
+    $("gear-badge").textContent = gear;
+    $("road-needle").style.width = Math.min(100, rpm / (ev ? 160 : 60)) + "%";
+    $("road-state").textContent = f(rpm, 0) + " RPM · " + s.status;
+    $("road-time").textContent = f(s.time) + " s";
+    $("go").textContent = s.stopped ? "Restart" : "Launch";
+    $("go").disabled = s.locked || (!ev && s.damage >= 1);
+    $("road-pause").textContent = s.playing ? "Pause" : "Resume";
+    if (studio.classList.contains("focused")) {
+      $("focus-play").textContent = $("road-pause").textContent;
+      $("focus-play").disabled = s.locked;
+    }
+    $("val-clutch").textContent = f(s.engagement * 100, 0) + " %";
+    if (p.auto || p.assist) $("road-clutch").value = s.engagement * 100;
+    $("live-road").innerHTML =
+      (ev
+        ? ""
+        : row("Engine torque", f(s.torque, 0), "N·m") +
+          row("Engine power", f(s.power), "kW")) +
+      (p.propulsion === "Combustion"
+        ? ""
+        : row(
+            "Motor",
+            f(pack.torque, 0) + " N·m / " + f(pack.shaftW / 1000),
+            "kW",
+          ) +
+          row("Battery", f(pack.soc * 100, 2) + "% / " + f(pack.temp), "°C") +
+          row(
+            pack.watts < 0 ? "Charging" : "Discharge",
+            f(Math.abs(pack.watts) / 1000),
+            "kW",
+          ) +
+          row("DC bus", f(pack.volts, 0) + " V / " + f(pack.current, 0), "A") +
+          row("Recovered", f(pack.recoveredWh, 2), "Wh")) +
+      row(p.drive + " torque", f(s.wheelTorque, 0), "N·m") +
+      row("Longitudinal", f(s.ax, 2), "m/s²") +
+      row("Lateral", f(s.ay, 2), "m/s²") +
+      row("0–100 km/h", s.zero100 ? f(s.zero100, 2) : "—", "s") +
+      row("Brake distance", f(s.brakeDistance), "m") +
+      row("Grade", f(s.courseState.grade), "%") +
+      row(
+        "Front / rear",
+        f(s.courseState.frontLoad, 0) + " / " + f(s.courseState.rearLoad, 0),
+        "N",
+      ) +
+      (p.course !== "Bench"
+        ? row(
+            s.courseState.offRoad ? "Off road" : "Track offset",
+            f(s.courseState.offset),
+            "m",
+          )
+        : "");
+    $("wheel-data").innerHTML = drive
+      ? ""
+      : `<table><thead><tr><th></th><th>N</th><th>Slip</th><th>mm</th></tr></thead><tbody>${w.map((a, i) => `<tr><th>${["FL", "FR", "RL", "RR"][i]}</th><td>${f(a.load, 0)}</td><td class="${Math.abs(a.slip) > 0.15 ? "warning" : ""}">${f(100 * a.slip, 0)}%</td><td>${f(a.compression * 1000)}</td></tr>`).join("")}</tbody></table>`;
+    $("road-details").innerHTML =
+      drive && ev
+        ? row("Reduction", f(p.reduction, 2)) +
+          row("Final drive", f(p.final, 2)) +
+          row("Motor", f(pack.rpm, 0), "RPM") +
+          row("Regen at axle", f(pack.regenNm, 0), "N·m") +
+          row("Discharged", f(pack.usedWh, 2), "Wh") +
+          row("Drive losses", f(pack.heatWh, 2), "Wh")
+        : drive
+          ? row("Gear ratio", f(s.ratio, 2)) +
+            row("Final drive", f(p.final, 2)) +
+            row("Clutch", f(s.transfer, 0), "N·m") +
+            row("Slip", f(s.slipRPM, 0), "RPM") +
+            row("Friction heat", f(s.heat / 1000), "kJ") +
+            row("Gear loss", f(s.loss / 1000, 2), "kW") +
+            row("Prop shaft", f(s.outputRPM, 0), "RPM") +
+            row(
+              "Rear L / R",
+              w
+                .slice(2)
+                .map((a) => f((a.omega * 30) / Math.PI, 0))
+                .join(" / "),
+              "RPM",
+            )
+          : row(
+              "Front L / R",
+              w
+                .slice(0, 2)
+                .map((a) => f(a.steer * deg))
+                .join(" / "),
+              "°",
+            ) +
+            row("Yaw rate", f(s.rate * deg), "°/s") +
+            row(
+              "Roll / pitch",
+              f(s.roll * deg) + " / " + f(s.pitch * deg),
+              "°",
+            ) +
+            row("Net braking", f(s.brakeForce, 0), "N") +
+            row(
+              "Drag / downforce",
+              f(s.drag, 0) + " / " + f(s.downforce, 0),
+              "N",
+            );
+    $("road-title").textContent =
+      (ev
+        ? "EV"
+        : s.engine.config.model + (p.propulsion === "Hybrid" ? " HEV" : "")) +
+      " · " +
+      p.drive +
+      " · " +
+      (drive ? "POWERTRAIN" : p.surface.toUpperCase());
+    $("road-state").textContent += [
+      p.propulsion !== "Combustion" && pack.limited ? "Pack limit" : "",
+      w.some((a) => a.modulation < 0.99) ? "ABS" : "",
+      s.traction < 0.99 ? "TC" : "",
+      w.some((a) => a.stabilityBrake > 0) ? "ESC" : "",
+    ]
+      .filter(Boolean)
+      .map((x) => " · " + x)
+      .join("");
+    path(s);
+  }
+  worker.onmessage = ({ data }) => {
+    if (data.type === "download")
+      return download("kinetic-road-test.csv", data.csv);
+    requestAnimationFrame(() => post("drawn"));
+    car = data.state;
+    if (!road()) return;
+    if (monitor().feed(car, true)) return;
+    scene?.road(car, mode);
+    if (!car.playing || performance.now() - lastUI >= 85) {
+      lastUI = performance.now();
+      render(car);
+    }
+  };
+  worker.onerror = () => {
+    $("road-state").textContent = "Vehicle worker failed";
+  };
+  sync();
+  return {
+    profile: () => ({ ...settings }),
+    setProfile(value) {
+      settings = { ...defaultsRoad, ...value };
+      sync();
+    },
+    invalidate() {
+      initialized = false;
+      car = null;
+      trail = [];
+    },
+    isRoad: road,
+    roadFrame(s) {
+      scene?.road(s, mode);
+      render(s);
+    },
+    suspend: () => post("active", false),
+    resume: () => post("active", true),
+    ready() {
+      if (tabs[0].disabled) tabs.forEach((b) => (b.disabled = false));
+    },
+    engine: () => mode === "engine",
+    key(e) {
+      if (road() && e.code === "Space") {
+        e.preventDefault();
+        post("pause");
+      }
+    },
+  };
+}

@@ -1,0 +1,593 @@
+import { coachwork } from "./vehicle-body.js";
+import * as T from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { ratios } from "./physics/vehicle.js";
+
+const V = (...a) => new T.Vector3(...a),
+  half = Math.PI / 2,
+  turn = Math.PI * 2;
+function group(parent, x = 0, y = 0, z = 0) {
+  const g = new T.Group();
+  parent.add(g);
+  g.position.set(x, y, z);
+  return g;
+}
+function solid(parent, geometry, mat, x = 0, y = 0, z = 0) {
+  const o = new T.Mesh(geometry, mat);
+  o.castShadow = true;
+  o.position.set(x, y, z);
+  parent.add(o);
+  return o;
+}
+const box = (g, m, x, y, z, w, h, d, r = 0.005) =>
+  solid(g, new RoundedBoxGeometry(w, h, d, 1, r), m, x, y, z);
+function shaft(g, m, r, len, x = 0, y = 0, z = 0, axis = "z") {
+  const o = solid(g, new T.CylinderGeometry(r, r, len, 36), m, x, y, z);
+  if (axis === "z") o.rotation.x = half;
+  if (axis === "x") o.rotation.z = half;
+  return o;
+}
+function ring(g, m, r, t, x = 0, y = 0, z = 0) {
+  return solid(g, new T.TorusGeometry(r, t, 10, 56), m, x, y, z);
+}
+function link(g, mat, r, a, b) {
+  const rod = shaft(g, mat, r, 1, 0, 0, 0, "y");
+  const move = (from, to) => {
+    rod.visible = !from.equals(to);
+    rod.position.copy(from).lerp(to, 0.5);
+    rod.scale.y = from.distanceTo(to);
+    rod.quaternion.setFromUnitVectors(
+      V(0, 1, 0),
+      to.clone().sub(from).normalize(),
+    );
+  };
+  move(a, b);
+  return move;
+}
+function teeth(g, mat, r, n, z, h) {
+  const geom = new T.BoxGeometry(0.012, (r * 3) / n, h);
+  const obj = new T.InstancedMesh(geom, mat, n),
+    matrix = new T.Matrix4();
+  for (let j = 0; j < n; j++) {
+    const a = (turn * j) / n;
+    matrix.makeRotationZ(a);
+    matrix.setPosition(r * Math.cos(a), r * Math.sin(a), z);
+    obj.setMatrixAt(j, matrix);
+  }
+  g.add(obj);
+  return obj;
+}
+export function roadScene(scene) {
+  const mat = (color, metalness = 0.7, roughness = 0.34) =>
+    new T.MeshStandardMaterial({ color, metalness, roughness });
+  const steel = mat(0x66717a),
+    dark = mat(0x202831),
+    rubber = mat(0x111416, 0.06, 0.78),
+    alloy = mat(0xbfc6cb, 0.85),
+    red = mat(0xb21f38, 0.5),
+    gold = mat(0xf2a143, 0.65),
+    disc = mat(0x7f8b90, 0.8, 0.5);
+  const active = mat(0xf59b48, 0.55);
+  active.emissive.setHex(0x733510);
+  const world = group(scene),
+    body = group(world),
+    frame = group(body),
+    drive = group(body),
+    unit = group(drive, 0, 0.42, 0.23);
+  world.scale.setScalar(6.5);
+  const grid = new T.GridHelper(26, 52, 0x435059, 0x435059);
+  grid.material.transparent = true;
+  grid.material.opacity = 0.26;
+  const ground = group(world);
+  ground.add(grid);
+  grid.position.y = 0.005;
+  const ridge = solid(world, new T.CylinderGeometry(0.8, 0.8, 3, 40), dark);
+  ridge.rotation.z = half;
+  ridge.scale.x = 0.07;
+  for (const s of [-1, 1]) {
+    box(frame, dark, s * 0.48, 0.26, 0, 0.095, 0.135, 3.62, 0.022);
+    box(frame, steel, s * 0.48, 0.33, 0, 0.057, 0.008, 3.55);
+    for (const end of [-1, 1]) {
+      link(
+        frame,
+        steel,
+        0.024,
+        V(s * 0.48, 0.31, end * 0.75),
+        V(s * 0.42, 0.7, end * 1.35),
+      );
+      link(
+        frame,
+        steel,
+        0.024,
+        V(s * 0.48, 0.31, end * 1.7),
+        V(s * 0.42, 0.7, end * 1.35),
+      );
+    }
+    link(
+      frame,
+      steel,
+      0.021,
+      V(s * 0.47, 0.31, -0.85),
+      V(-s * 0.47, 0.31, 0.67),
+    );
+    box(frame, red, s * 0.515, 0.27, 0, 0.04, 0.07, 1.42);
+  }
+  for (const end of [1, -1])
+    box(frame, dark, 0, 0.29, end * 1.73, 1.11, 0.115, 0.11);
+  for (const z of [-1.39, 1.29])
+    shaft(frame, alloy, 0.022, 0.97, 0, 0.69, z, "x");
+  for (const z of [-0.81, 0.7]) box(frame, steel, 0, 0.24, z, 1.04, 0.06, 0.07);
+  // Axial clutch stack and parallel shaft gearbox with exposed teeth.
+  const clutch = group(unit, 0, 0, 0.56),
+    input = group(unit),
+    shaftOut = group(unit, 0.174, 0, 0);
+  shaft(clutch, steel, 0.196, 0.046);
+  ring(clutch, alloy, 0.183, 0.012);
+  teeth(clutch, alloy, 0.196, 60, 0, 0.036);
+  for (let i = 0; i < 12; i++) {
+    const a = (i * turn) / 12;
+    shaft(clutch, alloy, 0.01, 0.062, 0.15 * Math.sin(a), 0.15 * Math.cos(a));
+  }
+  const plates = [];
+  for (let i = 0; i < 5; i++)
+    plates.push(
+      shaft(
+        i % 2 ? input : clutch,
+        i % 2 ? gold : steel,
+        0.149,
+        0.013,
+        0,
+        0,
+        i % 2 ? 0.51 - i * 0.016 : -0.05 - i * 0.016,
+      ),
+    );
+  shaft(input, alloy, 0.03, 0.85, 0, 0, 0.07);
+  shaft(shaftOut, steel, 0.036, 0.83, 0, 0, -0.13);
+  const gears = [];
+  for (let i = 1; i <= 6; i++) {
+    const z = 0.32 - (i - 1) * 0.12,
+      r = 0.174 / (1 + ratios[i]);
+    const pair = [];
+    for (let j = 0; j < 2; j++) {
+      const g = group(unit, j * 0.174, 0, z),
+        R = j ? 0.174 - r : r;
+      const count = Math.round((70 * R) / 0.174);
+      const wheel = shaft(g, steel, R - 0.004, 0.058);
+      const edge = teeth(g, alloy, R, count, 0, 0.053);
+      ring(g, dark, R * 0.76, 0.004, 0, 0, 0.029);
+      shaft(g, alloy, 0.037, 0.072);
+      for (let a = 0; a < 6; a++)
+        shaft(
+          g,
+          dark,
+          R * 0.085,
+          0.061,
+          R * 0.55 * Math.cos((a * turn) / 6),
+          R * 0.55 * Math.sin((a * turn) / 6),
+        );
+      pair.push({ g, wheel, edge, R });
+    }
+    gears.push(pair);
+  }
+  for (const y of [-0.155, 0.155]) {
+    shaft(unit, steel, 0.012, 0.82, -0.03, y, 0);
+    shaft(unit, steel, 0.012, 0.82, 0.202, y, 0);
+  }
+  const prop = group(drive, 0, 0.37, -0.8);
+  shaft(prop, dark, 0.054, 1.05);
+  box(prop, gold, 0, 0.053, 0, 0.017, 0.006, 0.89);
+  for (const z of [-0.43, 0.43]) {
+    shaft(prop, alloy, 0.068, 0.09, 0, 0, z);
+    ring(prop, red, 0.072, 0.009, 0, 0, z);
+  }
+  link(drive, alloy, 0.048, V(0.174, 0.42, -0.13), V(0, 0.37, -0.38));
+  const diff = group(drive, 0, 0.34, -1.41);
+  shaft(diff, dark, 0.145, 0.34, 0, 0, 0, "x");
+  shaft(diff, steel, 0.09, 0.36, 0, 0, 0.105);
+  for (let i = -2; i <= 2; i++)
+    shaft(diff, steel, 0.151, 0.014, i * 0.044, 0, 0, "x");
+  const pack = group(body, 0, 0.16, -0.17),
+    motor = group(drive, 0.17, 0.37, -0.16),
+    armature = group(motor);
+  const teal = mat(0x24b7ad, 0.55),
+    copper = mat(0xc5743c, 0.75);
+  const cells = [];
+  box(pack, dark, 0, 0, 0, 1.19, 0.11, 1.52);
+  for (let i = 0; i < 4; i++)
+    for (let j = 0; j < 6; j++) {
+      cells.push(
+        box(
+          pack,
+          teal,
+          (i - 1.5) * 0.283,
+          0.057,
+          (j - 2.5) * 0.239,
+          0.265,
+          0.033,
+          0.219,
+        ),
+      );
+      box(
+        pack,
+        copper,
+        (i - 1.5) * 0.283,
+        0.077,
+        (j - 2.5) * 0.239,
+        0.15,
+        0.008,
+        0.024,
+      );
+    }
+  shaft(armature, steel, 0.095, 0.33);
+  shaft(armature, alloy, 0.035, 0.43);
+  for (let i = 0; i < 16; i++) {
+    const a = (turn * i) / 16;
+    box(
+      armature,
+      copper,
+      0.1 * Math.cos(a),
+      0.1 * Math.sin(a),
+      0,
+      0.022,
+      0.024,
+      0.28,
+    ).rotation.z = a;
+    if (i < 10)
+      box(
+        motor,
+        teal,
+        0.138 * Math.cos(a),
+        0.138 * Math.sin(a),
+        0,
+        0.041,
+        0.048,
+        0.32,
+      ).rotation.z = a;
+  }
+  for (const z of [-0.16, 0.16]) ring(motor, alloy, 0.139, 0.016, 0, 0, z);
+  const rack = group(body, 0, 0.35, 1);
+  shaft(rack, steel, 0.038, 0.88, 0, 0, 0, "x");
+  for (const x of [-0.4, 0.4]) shaft(rack, gold, 0.046, 0.09, x, 0, 0, "x");
+  function differential(parent) {
+    const caseGroup = group(parent),
+      carrier = group(caseGroup),
+      pinion = group(caseGroup, 0, 0, 0.15);
+    const crown = group(carrier, 0.068);
+    crown.rotation.y = half;
+    ring(crown, alloy, 0.122, 0.021);
+    teeth(crown, gold, 0.143, 48, 0, 0.028);
+    shaft(pinion, steel, 0.045, 0.124);
+    teeth(pinion, alloy, 0.047, 14, 0, 0.055);
+    const ends = [-1, 1].map((side) => {
+      const g = group(caseGroup, 0.055 * side);
+      shaft(g, steel, 0.068, 0.043, 0, 0, 0, "x");
+      const gear = group(g);
+      gear.rotation.y = half;
+      teeth(gear, alloy, 0.068, 18, 0, 0.032);
+      shaft(g, gold, 0.027, 0.15, side * 0.064, 0, 0, "x");
+      return g;
+    });
+    for (const y of [-0.07, 0.07])
+      shaft(carrier, copper, 0.043, 0.058, 0, y, 0, "y");
+    shaft(carrier, dark, 0.014, 0.24, 0, 0, 0, "y");
+    return (s, a, z, spread) => {
+      caseGroup.position.set(0, 0.34, z);
+      caseGroup.visible = a === 0 ? s.p.drive !== "RWD" : s.p.drive !== "FWD";
+      carrier.rotation.x = s.carriers[a];
+      pinion.rotation.z = s.shaft;
+      ends.forEach((g, i) => {
+        g.rotation.x = s.wheels[2 * a + 1 - i].rotation;
+        g.position.x = (2 * i - 1) * (0.055 + spread * 0.14);
+      });
+    };
+  }
+  const frontGear = differential(drive),
+    rearGear = differential(drive);
+  const wheels = [];
+  for (let i = 0; i < 4; i++) {
+    const side = i % 2 ? -1 : 1;
+    const hub = group(world),
+      spin = group(hub),
+      rim = group(spin),
+      rub = group(rim),
+      rotor = group(spin),
+      pads = group(hub),
+      tie = link(world, alloy, 0.015, V(), V(1, 0, 0));
+    const surface = solid(
+      rub,
+      new T.LatheGeometry(
+        [
+          [0.225, -0.118],
+          [0.29, -0.123],
+          [0.322, -0.108],
+          [0.335, -0.083],
+          [0.335, 0.083],
+          [0.322, 0.108],
+          [0.29, 0.123],
+          [0.225, 0.118],
+        ].map((a) => new T.Vector2(...a)),
+        64,
+      ),
+      rubber,
+    );
+    surface.rotation.z = half;
+    for (const x of [-0.065, -0.025, 0.025, 0.065])
+      ring(rub, dark, 0.334, 0.003, x).rotation.y = half;
+    for (const s of [-1, 1]) {
+      ring(rim, alloy, 0.224, 0.009, s * 0.115).rotation.y = half;
+      ring(rim, dark, 0.246, 0.006, s * 0.118).rotation.y = half;
+    }
+    shaft(rotor, disc, 0.176, 0.025, side * 0.052, 0, 0, "x");
+    shaft(spin, dark, 0.068, 0.12, side * 0.054, 0, 0, "x");
+    for (let j = 0; j < 10; j++) {
+      const a = (j * turn) / 10,
+        arm = group(rim, side * 0.1);
+      arm.rotation.x = a;
+      box(arm, alloy, 0, 0.13, 0, 0.027, 0.183, 0.026).rotation.x = 0.14;
+      if (j % 2 === 0)
+        shaft(arm, alloy, 0.009, 0.036, side * 0.013, 0.035, 0, "x");
+      for (let k = 0; k < 3; k++)
+        shaft(
+          arm,
+          dark,
+          0.004,
+          0.028,
+          -side * 0.048,
+          0.114 + 0.021 * k,
+          0.019 * k,
+          "x",
+        );
+    }
+    for (const sign of [-1, 1])
+      box(
+        pads,
+        copper,
+        side * 0.052 + sign * 0.02,
+        0,
+        -0.137,
+        0.012,
+        0.12,
+        0.048,
+      );
+    const caliper = box(
+      hub,
+      red,
+      side * 0.048,
+      0,
+      -0.15,
+      0.066,
+      0.15,
+      0.065,
+      0.015,
+    );
+    const springPts = Array.from({ length: 97 }, (_, j) =>
+      V(
+        0.062 * Math.cos((j * turn) / 12),
+        j / 96,
+        0.062 * Math.sin((j * turn) / 12),
+      ),
+    );
+    const spring = solid(
+      world,
+      new T.TubeGeometry(new T.CatmullRomCurve3(springPts), 96, 0.011, 7),
+      gold,
+    );
+    const arms = Array.from({ length: 4 }, () =>
+      link(world, steel, 0.018, V(), V(0, 1, 0)),
+    );
+    const damper = link(world, red, 0.032, V(), V(0, 1, 0));
+    const axle = link(world, alloy, 0.029, V(), V(1, 0, 0));
+    wheels.push({
+      rim,
+      rotor,
+      pads,
+      tie,
+      caliper,
+      hub,
+      spin,
+      spring,
+      damper,
+      arms,
+      axle,
+      side,
+    });
+  }
+  const frontDiff = shaft(drive, steel, 0.106, 0.42, 0, 0.34, 1, "x");
+  const forwardShaft = shaft(drive, dark, 0.039, 1, 0.17, 0.36, 0.6);
+  const updateShell = coachwork(body, world, {
+    group,
+    solid,
+    box,
+    ring,
+    link,
+    mat,
+    dark,
+    red,
+    rubber,
+    alloy,
+  });
+  function update(s, detail) {
+    updateShell(
+      detail
+        ? {
+            ...s,
+            p: { ...s.p, view: "Chassis", course: "Bench", vectors: false },
+          }
+        : s,
+    );
+
+    const { p } = s;
+    body.rotation.set(-s.pitch, 0, s.roll);
+    body.position.y = s.z;
+    const spread = Number(p.view === "Exploded"),
+      open = detail || spread || p.view === "Cutaway";
+    const ev = p.propulsion === "Electric";
+    unit.visible = !ev;
+    unit.position.y = 0.42 + spread * 0.12;
+    motor.visible = pack.visible = p.propulsion !== "Combustion";
+    motor.position.z = ev ? 0.29 : -0.29;
+    motor.position.y = 0.37 + spread * 0.35;
+    for (const [i, cell] of cells.entries())
+      cell.material = i < s.pack.soc * cells.length ? teal : steel;
+    teal.emissive.setHex(s.pack.watts < 0 ? 0x10a852 : 0x052e35);
+    teal.emissiveIntensity = Math.min(1, Math.abs(s.pack.watts) / 30000);
+    armature.rotation.z = s.pack.angle;
+    pack.position.y = 0.16 - spread * 0.42;
+    rack.visible = !detail;
+    rack.position.z = p.wheelbase * (1 - p.front / 100) + 0.13;
+    rack.position.x = 0.14 * Math.sin((s.steering * Math.PI) / 180);
+    frontGear(s, 0, rack.position.z - 0.13, spread);
+    rearGear(s, 1, (-p.wheelbase * p.front) / 100, spread);
+    frame.visible = !detail;
+    ground.visible = !detail && p.course === "Bench";
+    ground.rotation.y = -s.yaw;
+    grid.position.set(-(s.y % 0.5), 0.005, -(s.x % 0.5));
+    ridge.visible = !detail && Math.abs(s.bumpAt - s.distance) < 4;
+    if (ridge.visible)
+      ridge.position.set(
+        0,
+        0,
+        p.wheelbase * (1 - p.front / 100) + s.bumpAt - s.distance + 0.8,
+      );
+    clutch.rotation.z = s.crank;
+    input.rotation.z = s.input;
+    shaftOut.rotation.z = -s.shaft;
+    plates.forEach(
+      (o, i) =>
+        (o.position.z =
+          (i % 2 ? 0.51 : -0.05) - i * (0.016 + 0.012 * (1 - s.engagement))),
+    );
+    gears.forEach((pair, i) =>
+      pair.forEach(({ g, wheel, edge, R }, j) => {
+        const selected = p.gear === i + 1;
+        const ratio = p["ratio" + (i + 1)];
+        const radius = 0.174 / (1 + ratio);
+        g.position.x = j * (0.174 + spread * 0.19);
+        shaftOut.position.x = 0.174 + spread * 0.19;
+        g.scale.x = g.scale.y = (j ? 0.174 - radius : radius) / R;
+        g.rotation.z = j ? -s.input / ratio : s.input;
+        edge.material = selected ? active : alloy;
+        wheel.material = selected ? gold : steel;
+      }),
+    );
+    prop.visible = p.drive !== "FWD";
+    diff.visible = prop.visible && !open;
+    forwardShaft.visible = p.drive !== "RWD";
+    frontDiff.visible = forwardShaft.visible && !open;
+    frontDiff.position.z = p.wheelbase * (1 - p.front / 100);
+    forwardShaft.scale.y = frontDiff.position.z;
+    forwardShaft.position.z = frontDiff.position.z / 2;
+    prop.rotation.z = s.shaft;
+    diff.position.z = (-p.wheelbase * p.front) / 100;
+    prop.position.z = (diff.position.z - 0.24) / 2;
+    prop.scale.z = (-diff.position.z - 0.24) / 1.05;
+    wheels.forEach(
+      (
+        {
+          rim,
+          rotor,
+          caliper,
+          pads,
+          tie,
+          hub,
+          spin,
+          spring,
+          damper,
+          arms,
+          axle,
+          side,
+        },
+        i,
+      ) => {
+        const w = s.wheels[i],
+          front = i < 2;
+        const z = (Number(front) - p.front / 100) * p.wheelbase,
+          x = side * (p.track / 2 + w.offset);
+        hub.position.set(x, w.radius + w.road, z);
+        const { depth, Disc, Pads } = w.parts;
+        rim.visible = depth < 1 && p.view !== "Cutaway";
+        caliper.visible = depth < 2;
+        pads.visible = depth < 3;
+        rotor.visible = depth < 4;
+        rotor.scale.x = Disc / 28;
+        pads.scale.x = Pads / 12;
+        rim.position.x = side * spread * 0.55;
+        caliper.position.x = side * (0.048 + spread * 0.32);
+        pads.position.x = side * spread * 0.22;
+        rotor.position.x = side * spread * 0.1;
+        const joint = V(
+          x - side * 0.1 + 0.13 * Math.sin(w.steer),
+          hub.position.y,
+          z + 0.13 * Math.cos(w.steer),
+        );
+        tie(
+          joint,
+          front && !detail
+            ? V(side * 0.44, 0, 0)
+                .add(rack.position)
+                .applyQuaternion(body.quaternion)
+                .add(body.position)
+            : joint,
+        );
+        hub.rotation.order = "YXZ";
+        hub.rotation.y = w.steer;
+        hub.rotation.z = -side * w.camber;
+        spin.rotation.x = w.rotation;
+        hub.scale.set(p.radius / 0.335, w.radius / 0.335, p.radius / 0.335);
+        hub.visible = spring.visible = !detail;
+        const strut = front && p.suspension === "strut";
+        const top = V(
+          side * (strut ? 0.58 : 0.47),
+          strut ? 0.82 : 0.69,
+          z - (front ? 0.4 * Math.tan((p.caster * Math.PI) / 180) : 0),
+        )
+          .applyQuaternion(body.quaternion)
+          .add(body.position);
+        const bottom = V(x * 0.81, hub.position.y - 0.065, z);
+        spring.position.copy(bottom);
+        spring.scale.y = top.distanceTo(bottom);
+        spring.quaternion.setFromUnitVectors(
+          V(0, 1, 0),
+          top.clone().sub(bottom).normalize(),
+        );
+        damper(bottom, detail ? bottom : top);
+        for (let j = 0; j < 4; j++) {
+          const dy = j < 2 ? 0.08 : -0.082;
+          const end = V(x * 0.88, hub.position.y + dy, z);
+          const mount = V(
+            0.44 * side,
+            p.radius + dy,
+            z + (j % 2 ? 0.17 : -0.17),
+          )
+            .applyQuaternion(body.quaternion)
+            .add(body.position);
+          arms[j](end, detail || (strut && j < 2) ? end : mount);
+        }
+        const center = V(0, 0.34, z)
+          .applyQuaternion(body.quaternion)
+          .add(body.position);
+        axle(
+          center,
+          (front ? p.drive === "RWD" : p.drive === "FWD")
+            ? center
+            : hub.position,
+        );
+      },
+    );
+  }
+  return {
+    world,
+    body,
+    update,
+    dispose() {
+      world.removeFromParent();
+      const materials = new Set([active, gold, steel, alloy]);
+      world.traverse((o) => {
+        o.geometry?.dispose();
+        if (o.material) materials.add(o.material);
+        if (o.isInstancedMesh) o.dispose();
+      });
+      materials.forEach((m) => m.dispose());
+    },
+  };
+}

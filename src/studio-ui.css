@@ -1,0 +1,305 @@
+.studio .brand {
+  gap: 9px;
+  white-space: nowrap;
+  letter-spacing: 2.7px;
+  font-weight: 700;
+}
+.studio .brand em {
+  font-size: 9px;
+  letter-spacing: 2.8px;
+  color: #9ba5ae;
+  font-weight: 600;
+}
+.studio .brand img {
+  filter: drop-shadow(0 2px 7px #d5223b20);
+}
+.studio .view-options button {
+  gap: 9px;
+  display: flex;
+  align-items: center;
+}
+.studio .view-options span {
+  margin-right: auto;
+}
+.studio .view-options svg {
+  color: #87979f;
+  flex: none;
+}
+.studio .view-options .active svg,
+.studio .view-options button:hover svg {
+  color: #ff7f91;
+}
+.studio .view-options .active {
+  background: linear-gradient(95deg, #50252ec4, #2b2025ab);
+  color: #ffe9eb;
+}
+.studio .view-panel,
+.studio .instrument-panel,
+.studio .control-dock {
+  background: linear-gradient(150deg, #181c1ff7, #0e1215f2);
+  border: 1px solid #ffffff19;
+  box-shadow: 0 8px 30px #0002;
+}
+.studio .panel-caption {
+  color: #9caeb9;
+  letter-spacing: 1.65px;
+}
+.studio .camera-grid {
+  gap: 4px;
+}
+.studio .camera-grid button {
+  background: #ffffff05;
+  border: 1px solid #ffffff0b;
+  border-radius: 5px;
+  text-align: center;
+}
+.studio .camera-grid button:hover {
+  background: #ffffff14;
+}
+.studio .live-dot {
+  background: #8be3bf;
+  box-shadow: 0 0 8px #42ebad66;
+}
+.studio .instrument-panel > .panel-caption {
+  display: flex;
+  align-items: center;
+}
+.studio #panel-customize {
+  margin: -5px -5px -5px auto;
+  padding: 5px;
+  display: flex;
+  color: #b3c2cb;
+}
+.studio #panel-customize:hover {
+  color: white;
+  background: #ffffff12;
+}
+.studio .control-dock {
+  width: min(1090px, calc(100% - 2 * var(--edge)));
+}
+@media (min-width: 1120px) {
+  .studio
+    .systems
+    :is(
+      [data-system="induction"],
+      [data-system="ignition"],
+      [data-system="lubrication"],
+      [data-system="temperature"]
+    ) {
+    position: relative;
+    margin-left: 10px;
+  }
+  .studio
+    .systems
+    :is(
+      [data-system="induction"],
+      [data-system="ignition"],
+      [data-system="lubrication"],
+      [data-system="temperature"]
+    )::before {
+    content: "";
+    position: absolute;
+    left: -7px;
+    top: 22%;
+    height: 56%;
+    width: 1px;
+    background: #ffffff23;
+  }
+}
+#panel-layout {
+  padding: 20px;
+  border-radius: 14px;
+  width: min(340px, 92vw);
+  color: #e9edf0;
+  background: #171d21;
+  border: 1px solid #425058;
+  max-height: 92dvh;
+  overflow: auto;
+}
+#panel-layout::backdrop {
+  background: #03070bb0;
+}
+#panel-layout form :is(header, div) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#panel-layout h2 {
+  font-size: 17px;
+  margin: 0;
+}
+#panel-layout label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  font-size: 14px;
+  border-bottom: 1px solid #ffffff0e;
+}
+#panel-layout form div {
+  margin-top: 15px;
+}
+#panel-layout button,
+.inspect-actions button {
+  background: #283035;
+  border: 1px solid #ffffff17;
+  padding: 8px 10px;
+  font-size: 12px;
+  border-radius: 5px;
+}
+#panel-layout button:hover,
+.inspect-actions button:hover,
+#measure[aria-pressed="true"] {
+  background: #54313b;
+  color: #ffccd6;
+}
+.hide-tach .tachometer,
+.hide-metrics .engine-metrics,
+.hide-order :is(.firing-order, .firing-header),
+.hide-readout .cylinder-readout,
+.hide-camera :is(.camera-grid, .panel-caption:has(+ .camera-grid)),
+.hide-cycle #cycle-card {
+  display: none !important;
+}
+.studio.dense
+  :is(
+    .camera-grid,
+    .view-options,
+    .engine-metrics,
+    .process-summary,
+    .cylinder-readout,
+    .panel-caption,
+    .labels-toggle,
+    .firing-header,
+    .panel-rule
+  ) {
+  margin-block: 5px;
+}
+.studio.dense .view-options button,
+.studio.dense .camera-grid button {
+  padding-block: 5px;
+  min-height: 27px;
+}
+.studio.dense .instrument-panel .tachometer {
+  height: 109px;
+}
+.studio.dense .instrument-panel .rpm-reading strong {
+  font-size: 20px;
+}
+.studio.dense .instrument-panel .rpm-reading {
+  bottom: 4px;
+}
+#part-guide {
+  color: #b7c6ce;
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 8px 0 12px;
+}
+.inspect-actions {
+  display: flex;
+  gap: 6px;
+}
+.inspect-actions button {
+  flex: 1;
+}
+#dimension,
+.studio > #cycle-card {
+  position: absolute;
+  top: calc(var(--bar) + 7px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+}
+#dimension {
+  color: #ffcd80;
+  font-size: 13px;
+  padding: 10px;
+  background: #211b13fa;
+  border: 1px solid #ddab6090;
+  border-radius: 6px;
+  z-index: 10;
+}
+#cycle-card {
+  width: min(474px, calc(100% - 530px));
+  padding: 12px 15px;
+  font-size: 12px;
+  background: #12181bf7;
+  border: 1px solid #ffffff23;
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+}
+#cycle-card > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+#cycle-stage {
+  color: #ffc482;
+}
+#cycle-deg {
+  color: #b8c7ce;
+}
+#cycle-card input {
+  width: 100%;
+  margin: 9px 0;
+  cursor: ew-resize;
+}
+.cycle-numbers span {
+  color: #9fadb6;
+  font-size: 11px;
+}
+.cycle-numbers b {
+  display: block;
+  color: #edf1f3;
+  margin-top: 3px;
+  font-size: 12px;
+}
+.studio:is(.focused, [data-lab]:not([data-lab="engine"]))
+  :is(#cycle-card, #dimension),
+.studio:has(#dimension:not([hidden])) #cycle-card {
+  display: none;
+}
+@media (max-width: 970px), (max-height: 635px) {
+  .studio .instrument-panel > .panel-caption {
+    padding-right: 32px;
+  }
+  #cycle-card {
+    position: static;
+    width: 100%;
+    margin-block: 10px;
+    padding: 9px;
+  }
+  #cycle-card > div {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  #cycle-stage {
+    order: 3;
+    width: 100%;
+  }
+  #cycle-card .cycle-numbers span {
+    min-width: 29%;
+  }
+  #dimension {
+    top: auto;
+    bottom: calc(var(--bottom) + 15px);
+    width: max-content;
+    max-width: 90vw;
+  }
+  #explore::before {
+    content: "";
+    width: 20px;
+    height: 22px;
+    background: url("./kinetic.svg") center/contain no-repeat;
+  }
+  #explore svg {
+    display: none;
+  }
+}
+@media (max-width: 365px) {
+  #explore::before {
+    width: 16px;
+  }
+}

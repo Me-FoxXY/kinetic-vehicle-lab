@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56" fill="none">
+<title>Kinetic Vehicle Lab</title>
+<path fill="#ed4860" d="M28 0 52 14v28L28 56 4 42V14Z"/>
+<path fill="#ae1e3d" d="M52 14v28L28 56V28Z"/>
+<g transform="rotate(32 28 28)">
+<path d="M16 12h24v4H16zm0 6h24v3H16zm0 5h24v9h-6l-2-2h-8l-2 2h-6Z" fill="#fff6ea"/>
+<path d="M24 27h8l-1 10a7 7 0 1 1-6 0Z" fill="#fff6ea"/>
+<circle cx="28" cy="27" r="2.6" fill="#271824"/>
+<circle cx="28" cy="43" r="3.6" fill="#271824"/>
+</g>
+</svg>

@@ -1,0 +1,183 @@
+#monitor #render-quality {
+  width: 116px;
+  flex: none;
+  background: #242c31;
+  font-size: 0.76rem;
+}
+#render-stats {
+  color: #9db0b9;
+  font-size: 0.71rem;
+}
+#monitor {
+  position: absolute;
+  right: 22px;
+  top: 79px;
+  bottom: 24px;
+  z-index: 9;
+  width: min(355px, calc(100vw - 24px));
+  padding: 18px;
+  overflow: auto;
+  scrollbar-width: thin;
+  background: #131819fa;
+  font-variant-numeric: tabular-nums;
+}
+#monitor .drawer-heading {
+  margin-bottom: 14px;
+}
+#monitor #sound {
+  margin-left: auto;
+  border: 1px solid #ffffff22;
+  padding: 6px 10px;
+  margin-right: 10px;
+}
+#monitor #sound[aria-pressed="true"] {
+  color: #70d5bf;
+}
+#codes {
+  color: #ffac81;
+  font-size: 0.78rem;
+  line-height: 1.6;
+  margin-top: 8px;
+}
+#codes span {
+  color: #80ceb4;
+}
+#monitor .road-rows {
+  margin: 8px 0 14px;
+}
+#monitor .road-rows > div {
+  line-height: 1.9;
+}
+#monitor small,
+#tape-state {
+  color: #93a3a5;
+  font-size: 0.73rem;
+  line-height: 1.5;
+}
+.tape {
+  margin: 9px 0;
+}
+.tape button,
+.tape input,
+.tape select {
+  font-size: 0.78rem;
+  padding: 7px 10px;
+  flex: 1;
+  min-width: 0;
+}
+.tape input,
+.tape select {
+  background: #202528;
+  border: 1px solid #ffffff17;
+  border-radius: 4px;
+  color: #e3ebea;
+  flex: 3;
+}
+#seek-record {
+  margin: 8px 0;
+  width: 100%;
+}
+#monitor-open.capturing {
+  color: #ff8b8f;
+  border-color: #e56066;
+}
+#tyre-state table {
+  font-size: 0.73rem;
+  text-align: right;
+  width: 100%;
+  margin-bottom: 10px;
+}
+#tyre-state th {
+  color: #96a6a8;
+  font-weight: 400;
+}
+#tyre-state td:first-child {
+  text-align: left;
+  color: #ffba7e;
+}
+.model-select {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 8px 0 12px;
+}
+.model-select label,
+.aids label {
+  font-size: 0.74rem;
+  color: #a2afb1;
+  min-width: 0;
+}
+.model-select select {
+  display: block;
+  margin-top: 6px;
+  width: 100%;
+  background: #23292b;
+  padding: 7px 4px;
+  text-transform: capitalize;
+}
+.aids {
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.aids input {
+  accent-color: #be4963;
+  vertical-align: middle;
+  margin-right: 5px;
+}
+#energy-budget > div {
+  background: linear-gradient(
+    90deg,
+    #519da826 var(--energy, 0%),
+    transparent var(--energy, 0%)
+  );
+}
+@media (max-width: 640px) {
+  #monitor {
+    top: 62px;
+    right: 10px;
+    bottom: 10px;
+  }
+}
+.studio:is([data-lab="vehicle"], [data-lab="drivetrain"]) #monitor {
+  bottom: 171px;
+}
+@media (max-width: 800px) {
+  .studio:is([data-lab="vehicle"], [data-lab="drivetrain"]) #monitor {
+    bottom: 210px;
+  }
+}
+
+#health {
+  margin: 15px 0;
+  padding: 13px;
+  background: #0c101483;
+  border-radius: 8px;
+}
+#health-bars > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr 52px;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.73rem;
+  margin-top: 8px;
+}
+#health-bars meter {
+  width: 100%;
+}
+#health-bars span:last-child {
+  text-align: right;
+}
+#health-history {
+  max-height: 115px;
+  overflow: auto;
+  font-size: 0.73rem;
+  color: #e9bb91;
+  line-height: 1.8;
+}
+#health-history:not(:empty) {
+  margin-top: 12px;
+}
+#health-history b {
+  color: #9cb0bc;
+  margin-right: 5px;
+}

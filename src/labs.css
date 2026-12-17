@@ -1,0 +1,683 @@
+.studio .topbar {
+  z-index: 6;
+  height: 76px;
+}
+.studio .engine-title {
+  display: none;
+}
+@media (min-width: 1340px) {
+  .studio:not([data-lab]),
+  .studio[data-lab="engine"] {
+    .engine-title {
+      position: absolute;
+      display: flex;
+      left: 215px;
+      gap: 10px;
+    }
+    .engine-title .desktop-only {
+      display: none;
+    }
+  }
+}
+.labs {
+  display: flex;
+  gap: 3px;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 1px solid #ffffff15;
+  padding: 4px;
+  border-radius: 9px;
+  background: #121619e8;
+}
+.labs button {
+  border: 0;
+  background: transparent;
+  padding: 8px 14px;
+  font-size: 0.82rem;
+  color: #98a3a7;
+}
+.labs button:hover {
+  color: white;
+}
+.labs [aria-pressed="true"] {
+  background: #303539;
+  color: #fff;
+  box-shadow: 0 1px 4px #0004;
+}
+.studio:is(
+    [data-lab="analysis"],
+    [data-lab="dyno"],
+    [data-lab="vehicle"],
+    [data-lab="drivetrain"]
+  )
+  > :is(
+    .view-panel,
+    .instrument-panel,
+    .control-dock,
+    .scene-caption,
+    footer,
+    #legend,
+    .drawer,
+    .data-panel
+  ) {
+  display: none !important;
+}
+#dyno,
+#road {
+  position: absolute;
+  inset: 0;
+  font-variant-numeric: tabular-nums;
+}
+#dyno {
+  background: radial-gradient(ellipse at 70% 5%, #182022, #0c0f11 72%);
+  overflow: auto;
+  padding: 88px max(4%, (100% - 1400px)/2) 28px;
+}
+.lab-kicker {
+  font-size: 0.65rem;
+  color: #95a2a7;
+  font-weight: 600;
+  letter-spacing: 0.15em;
+}
+.sweep-header,
+.lab-row,
+.pedals,
+.sweep-stats,
+#dyn-values {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sweep-header {
+  justify-content: space-between;
+  margin: 0 0 20px;
+}
+.sweep-header h1 {
+  font:
+    500 clamp(1.45rem, 2.5vw, 2.25rem) "Space Grotesk",
+    sans-serif;
+  margin: 4px 0 0;
+  letter-spacing: -0.04em;
+}
+.sweep-layout {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 18px;
+  min-height: calc(100dvh - 200px);
+}
+.sweep-options {
+  padding: 22px;
+}
+.sweep-options label,
+.lab-slider,
+.pedals label {
+  display: block;
+  font-size: 0.8rem;
+  color: #aab5b8;
+}
+.sweep-options label {
+  margin-top: 19px;
+}
+.sweep-options select,
+.sweep-options input,
+.sweep-options button,
+.lab-slider input,
+.pedals select {
+  display: block;
+  margin: 8px 0 0;
+  width: 100%;
+}
+.sweep-options select,
+.pedals select,
+#road-speed {
+  background: #202527;
+}
+.sweep-options button {
+  margin-top: 23px;
+}
+.sweep-options .hint {
+  margin: 8px 0 0;
+  color: #8e9ca1;
+}
+#sweep-status {
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: #d7e0de;
+}
+.sweep-options output,
+.lab-slider output {
+  float: right;
+  color: #e1e6e5;
+}
+button.accent {
+  background: #d3e9e6;
+  color: #132426;
+  font-weight: 600;
+}
+button.accent:hover {
+  background: #e4fffb;
+  color: #131719;
+}
+.sweep-plot {
+  padding: clamp(14px, 2vw, 38px);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sweep-stats {
+  padding-bottom: 20px;
+  border-bottom: 1px solid #ffffff13;
+  justify-content: space-between;
+  min-height: 94px;
+}
+.sweep-stats > div {
+  flex: 1;
+  display: grid;
+  gap: 5px;
+}
+.sweep-stats small,
+.sweep-stats em,
+#dyn-values small,
+.road-rows small,
+#road-time {
+  font-size: 0.75rem;
+  color: #93a1a4;
+  font-style: normal;
+  font-weight: 400;
+}
+.sweep-stats b {
+  font:
+    500 clamp(1.55rem, 2.5vw, 2.6rem) "Space Grotesk",
+    sans-serif;
+  letter-spacing: -0.04em;
+}
+.sweep-stats em {
+  font-size: 0.9rem;
+  letter-spacing: 0;
+}
+.curve-key {
+  gap: 18px;
+  margin: 20px 0 12px;
+  font-size: 0.78rem;
+  color: #ffb169;
+  flex-wrap: wrap;
+}
+.curve-key span:nth-child(2) {
+  color: #68cfdc;
+}
+#reference {
+  margin-left: auto;
+  color: #a1adaf;
+}
+#dyn-chart {
+  width: 100%;
+  flex: 1;
+  min-height: 208px;
+  cursor: crosshair;
+  font-size: 11px;
+}
+#dyn-cursor {
+  margin: 10px 40px;
+  width: calc(100% - 80px);
+}
+#dyn-values {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  font-size: 0.86rem;
+  margin-top: 14px;
+  gap: 10px;
+}
+#road {
+  pointer-events: none;
+}
+#road > * {
+  pointer-events: auto;
+}
+.road-left,
+.road-right,
+.road-dock {
+  position: absolute;
+  padding: 18px;
+  max-height: calc(100dvh - 277px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.road-left,
+.road-right {
+  top: 90px;
+  width: 228px;
+}
+.road-left {
+  left: 24px;
+}
+.road-right {
+  right: 24px;
+}
+.road-speed {
+  color: #a8b5b5;
+  font-size: 0.8rem;
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin: 10px 0 6px;
+}
+.road-speed strong {
+  font:
+    500 2.65rem "Space Grotesk",
+    sans-serif;
+  letter-spacing: -0.06em;
+  color: #f2f5f4;
+}
+#gear-badge {
+  margin-left: auto;
+  color: #ffb074;
+  font:
+    500 1.35rem "Space Grotesk",
+    sans-serif;
+  border: 1px solid #ed995944;
+  border-radius: 6px;
+  padding: 3px 10px;
+  background: #ed99590d;
+}
+.rpm-track {
+  height: 4px;
+  background: #ffffff14;
+  overflow: hidden;
+  border-radius: 3px;
+}
+#road-needle {
+  display: block;
+  height: 100%;
+  background: #d95065;
+}
+#road-state,
+#path-caption {
+  color: #afbec0;
+  font-size: 0.76rem;
+  margin: 10px 0;
+}
+.road-rows {
+  margin: 14px 0;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+.road-rows > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  line-height: 2.14;
+  font-size: 0.76rem;
+  gap: 4px;
+}
+.road-rows span {
+  color: #98a6a8;
+}
+.road-rows b {
+  font-weight: 500;
+}
+.road-rows small {
+  font-size: 0.69rem;
+}
+.road-left button {
+  font-size: 0.78rem;
+  flex: auto;
+}
+#wheel-data table {
+  font-size: 0.73rem;
+  width: 100%;
+  text-align: right;
+  border-collapse: collapse;
+  margin-top: 13px;
+}
+#wheel-data th {
+  font-weight: 500;
+  color: #8a9699;
+}
+#wheel-data th:first-child {
+  text-align: left;
+}
+#wheel-data td {
+  padding: 4px 0;
+}
+#wheel-data .warning {
+  color: #ffac70;
+}
+#path {
+  display: block;
+  width: 100%;
+  background-color: #0d1012;
+  background-image:
+    linear-gradient(#ffffff09 1px, transparent 1px),
+    linear-gradient(90deg, #ffffff09 1px, transparent 1px);
+  background-size: 16px 16px;
+  border-radius: 5px;
+}
+#path-caption {
+  margin-bottom: 0;
+}
+.road-dock {
+  bottom: 22px;
+  width: min(100% - 48px, 1040px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 14px 20px 18px;
+}
+.road-actions {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  gap: 7px;
+}
+.road-actions :is(button, select) {
+  font-size: 0.8rem;
+}
+#road-time {
+  margin-left: auto;
+}
+.pedals {
+  gap: 22px;
+}
+.pedals .lab-slider {
+  flex: 1;
+  min-width: 0;
+}
+.pedals .lab-slider,
+.pedals label {
+  font-size: 0.76rem;
+}
+.pedals .assist {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.pedals select {
+  padding: 4px 7px;
+  font-size: 0.76rem;
+}
+.lab-slider input {
+  margin-top: 13px;
+}
+#road-drawer {
+  top: 85px;
+  bottom: 183px;
+  max-width: calc(100% - 24px);
+  background: #161a1bf7;
+}
+#road-drawer .lab-slider {
+  margin: 12px 0 21px;
+}
+@media (max-height: 780px) and (min-width: 901px) {
+  .road-left,
+  .road-right {
+    padding: 14px;
+    max-height: calc(100dvh - 255px);
+    top: 80px;
+  }
+  .road-rows > div {
+    line-height: 1.9;
+  }
+  .road-dock {
+    bottom: 14px;
+  }
+  #path {
+    max-height: 68px;
+  }
+  .sweep-options {
+    padding: 17px;
+  }
+  .sweep-options label {
+    margin-top: 13px;
+  }
+}
+@media (max-width: 1000px) {
+  .labs button {
+    padding: 8px 11px;
+  }
+  .road-left,
+  .road-right {
+    width: 190px;
+    padding: 12px;
+  }
+  .road-left {
+    left: 12px;
+  }
+  .road-right {
+    right: 12px;
+  }
+  .road-speed strong {
+    font-size: 2rem;
+  }
+  .pedals {
+    gap: 10px;
+  }
+  .pedals .lab-slider {
+    font-size: 0.68rem;
+  }
+  .sweep-layout {
+    grid-template-columns: 190px minmax(0, 1fr);
+    gap: 10px;
+  }
+  .sweep-options {
+    padding: 14px;
+  }
+  #dyno {
+    padding: 88px 15px 16px;
+  }
+}
+@media (max-width: 800px) {
+  .studio .topbar {
+    height: 60px;
+  }
+  .studio .brand > span:last-child {
+    display: none;
+  }
+  .labs {
+    left: 72px;
+    transform: none;
+    gap: 0;
+    padding: 3px;
+  }
+  .labs button {
+    font-size: 0.72rem;
+    padding: 7px 8px;
+  }
+  .road-dock {
+    padding: 10px;
+    bottom: 9px;
+    width: calc(100% - 20px);
+  }
+  .pedals {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 14px;
+  }
+  #road-time {
+    display: none;
+  }
+  .road-actions {
+    flex-wrap: wrap;
+    gap: 3px;
+    padding-bottom: 7px;
+  }
+  .road-actions :is(button, select) {
+    font-size: 0.7rem;
+    padding: 6px 7px;
+  }
+  .road-left,
+  .road-right {
+    top: 65px;
+    max-height: 23dvh;
+    max-width: 47vw;
+  }
+  .road-rows > div {
+    line-height: 1.8;
+  }
+  .road-left {
+    left: 8px;
+  }
+  .road-right {
+    right: 8px;
+  }
+  .road-left .lab-row {
+    margin-top: 6px;
+  }
+  #road-drawer {
+    top: 65px;
+    bottom: 220px;
+    right: 10px;
+  }
+  .sweep-layout {
+    display: flex;
+    flex-direction: column;
+  }
+  .sweep-options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .sweep-options .lab-kicker,
+  .sweep-options .hint,
+  #sweep-status {
+    grid-column: span 2;
+  }
+  .sweep-options label,
+  .sweep-options button,
+  .sweep-options p {
+    margin: 0;
+  }
+  .sweep-header {
+    align-items: start;
+    gap: 15px;
+    flex-wrap: wrap;
+  }
+  #dyno {
+    padding-top: 74px;
+  }
+  .sweep-header button {
+    font-size: 0.74rem;
+  }
+  .sweep-stats em {
+    font-size: 0.7rem;
+  }
+  .sweep-stats b {
+    font-size: 1.22rem;
+  }
+  .sweep-stats small {
+    font-size: 0.65rem;
+  }
+  #dyn-chart {
+    min-height: 230px;
+  }
+}
+@media (max-width: 550px) {
+  .studio .brand {
+    display: none;
+  }
+  .labs {
+    left: 6px;
+  }
+  .labs button {
+    font-size: 0.68rem;
+    padding: 7px 5px;
+  }
+  .studio .topbar {
+    justify-content: end;
+    padding: 0 6px;
+  }
+  .studio .header-actions button {
+    font-size: 0.62rem;
+    padding: 6px 4px;
+  }
+  .road-left,
+  .road-right {
+    padding: 9px;
+  }
+  .lab-kicker {
+    letter-spacing: 0.07em;
+    font-size: 0.6rem;
+  }
+  .road-rows > div {
+    font-size: 0.68rem;
+  }
+  .road-dock .lab-slider {
+    font-size: 0.68rem;
+  }
+  .pedals {
+    gap: 10px;
+  }
+  .pedals .lab-slider:nth-child(4) {
+    grid-column: span 1;
+  }
+}
+
+@media (max-width: 990px) {
+  .studio .header-actions button {
+    padding: 6px;
+    font-size: 0.74rem;
+  }
+  .studio .header-actions {
+    gap: 4px;
+  }
+  .studio .labs button {
+    padding: 7px 8px;
+  }
+}
+@media (min-width: 800px) and (max-width: 920px) {
+  .studio .brand > span:last-child {
+    display: none;
+  }
+  .studio .labs {
+    left: 80px;
+    transform: none;
+  }
+}
+@media (max-width: 640px) {
+  .studio .brand {
+    display: none;
+  }
+  .studio .labs {
+    left: 5px;
+    top: 5px;
+  }
+  .studio .topbar {
+    padding: 0 5px;
+    justify-content: end;
+  }
+  .studio .labs button {
+    font-size: 0.69rem;
+    padding: 6px 5px;
+  }
+  .studio .header-actions button {
+    font-size: 0.67rem;
+    padding: 5px 4px;
+  }
+}
+@media (max-width: 445px) {
+  .studio .topbar {
+    height: 68px;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 2px;
+    gap: 0;
+  }
+  .studio .labs {
+    top: 2px;
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  .studio .header-actions button {
+    font-size: 0.69rem;
+    padding: 4px 10px;
+  }
+  .studio:is([data-lab="analysis"], [data-lab="dyno"]) .topbar {
+    height: 44px;
+    justify-content: end;
+    padding: 0 6px 8px;
+  }
+  .studio:is([data-lab="analysis"], [data-lab="dyno"]) .labs {
+    left: 6px;
+    transform: none;
+  }
+}

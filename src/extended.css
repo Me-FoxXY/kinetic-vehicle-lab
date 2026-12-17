@@ -1,0 +1,94 @@
+[hidden] {
+  display: none !important;
+}
+.view-panel:has(#parts:not([hidden])) {
+  width: min(240px, 45vw);
+  max-height: calc(100dvh - 220px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+#service-note,
+#removed-list {
+  line-height: 1.5;
+  font-size: 12px;
+  color: #d7be89;
+  margin: 7px 0;
+}
+#removed-list button {
+  font-size: 11px;
+  color: #ffc1ae;
+  padding: 4px;
+  border: 1px solid #ffffff26;
+  margin: 1px;
+}
+#replacement {
+  padding: 7px;
+  border-left: 2px solid #be344c;
+}
+#replacement .field-label {
+  display: block;
+}
+.drive-view {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin: 10px 0;
+}
+.drive-view select {
+  width: 100%;
+  background: #252c32;
+  color: #eee;
+  border: 1px solid #42494e;
+  padding: 6px 4px;
+  font-size: 12px;
+}
+[data-lab="drivetrain"] .drive-view {
+  display: none;
+}
+#dash {
+  position: absolute;
+  bottom: 177px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #0a1017ee;
+  border: 1px solid #424854;
+  border-radius: 10px;
+  padding: 9px 18px;
+  font-size: 13px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#dash strong {
+  font-size: 23px;
+}
+#dash b {
+  background: #c23146;
+  color: white;
+  padding: 4px 9px;
+  margin: 0 8px;
+  border-radius: 4px;
+}
+#dash small {
+  margin-left: 12px;
+  color: #9fbbb9;
+}
+@media (max-width: 800px) {
+  #dash {
+    bottom: 224px;
+    font-size: 11px;
+  }
+  #dash small {
+    display: none;
+  }
+  .drive-view {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 1390px) {
+  .engine-title strong {
+    max-width: 150px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
