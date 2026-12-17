@@ -34,6 +34,10 @@ On Windows, you can double-click **Start Simulator.cmd** after cloning. It insta
 
 ## Vehicle tests and diagnostics
 
+![Kinetic cockpit on a banked bend with a working rear-view mirror and live wheel loads](docs/cockpit.png)
+
+- Open **Vehicle → Vehicle setup** to [calibrate a wheel or gamepad](docs/vehicle-engineering.md#controller-setup) or [profile all six cameras](docs/vehicle-engineering.md#performance-profile).
+- Inspect how [wheel mass, damping and tyre response](docs/vehicle-engineering.md#tyres-and-suspension) affect contact load over a bump. Watch for unloading on a [banked crest](docs/vehicle-engineering.md#track-geometry).
 - Compare [manual, automatic, dual-clutch and continuously variable transmissions](docs/vehicle.md#gearbox-and-clutch). Inspect a shift under load or follow the changing pulley radii in the CVT.
 - Drive the [proving ground](docs/vehicle.md#proving-ground-and-driving-tests) or start a controlled braking or cornering test. Repeat it after changing grip, wheel alignment or anti-roll stiffness.
 - Open the [two-channel oscilloscope](docs/user-guide.md#oscilloscope-and-fault-replay) to trace a fault and replay the corresponding 3D state.

@@ -35,9 +35,23 @@ The model approximates synchronizer work against a prescribed output speed. It o
 
 ## Driving
 
+![Vehicle dashboard with axle load distribution and tyre telemetry](vehicle.png)
+
+[View the mobile driving pad](vehicle-mobile.png) · [Cockpit, controllers and vehicle engineering](vehicle-engineering.md)
+
+The desktop dashboard shows speed, gear, longitudinal and lateral acceleration, grade and test results. Select **Tests** to open controlled runs. Use the right panel to change the readings without leaving the road.
+
+| View | Measurements |
+| --- | --- |
+| Wheels | Contact loads, slip, suspension travel, damper force, tyre flex, minimum vertical arch clearance, front/rear load distribution, roll and peak tyre and brake temperatures |
+| Motion | Elevation, bank, normal acceleration, front steering angles, yaw, pitch, roll, braking, aerodynamic forces and distance |
+| Power | Gearbox, total power, axle torque and propulsion-specific engine, motor or battery readings |
+
+On a phone or small window, hold **Drive** or **Brake** and use the arrows to steer. Brake takes priority over throttle. Releasing the control, losing pointer capture or switching away releases the input. **Sliders** opens precise pedal, gear and test controls. **Drive pad** returns to the large buttons. **Dashboard** and **Telemetry** open the two instrument panels. Completed tests display a short result while paused. The keyboard controls and pad reduce steering demand as speed rises.
+
 Open **Vehicle**. Choose **Body** or **Chassis** to orbit. **Chase** and **Cockpit** follow the car and automatically choose a straight road when entering from the bench. **Bends** adds a sinusoidal road centreline, varying grade and reduced grip on the verge. Use **Reset test** to return to the origin. W/S accelerate and brake. A/D steer left and right. Releasing the keys centres the corresponding controls. Sliders remain available. **Vehicle setup** also toggles arrows for wheel loads (blue), drag (amber) and downforce (green). Their lengths are scaled for visibility.
 
-The environment is an open test strip. Road grade affects the longitudinal force balance. The drawing uses a local tangent plane. Visual roadside markers have no collision response. The generic body follows pitch, roll and suspension height. All engines use the same adjustable vehicle mass, clutch and ratios, so small engines accelerate slowly.
+The environment is an open test strip. The tyre contacts and rendered road share an [elevation and banking model](vehicle-engineering.md#track-geometry). Visual roadside markers have no collision response. The generic body follows pitch, roll and suspension height. All engines use the same adjustable vehicle mass, clutch and ratios, so small engines accelerate slowly.
 
 ## Vehicle dynamics
 
@@ -45,9 +59,9 @@ Use **Vehicle** to monitor wheel loads in newtons, signed slip and suspension tr
 
 **Brake test** closes the throttle and applies 75% braking. Distance accumulates during each brake application. The 0–100 km/h time starts with first movement after reset. The path panel shows recent world positions. **CSV** exports up to 6,000 road samples at roughly 10 Hz of simulation time with timestamps, controls, wheel data, forces and trajectory.
 
-`src/physics/vehicle.js` integrates forward, lateral and yaw motion plus heave, roll and pitch. Ackermann angles set the front wheel directions. A combined-slip law caps tyre force at grip coefficient times normal load, with low-speed regularization and static brake holding. Independent wheel inertias respond to tyre forces, rolling resistance and brake bias. Four preloaded spring-dampers and progressive travel stops feed load transfer back into grip. Drag and downforce use air density adjusted from 1.225 kg/m³ at 20 °C and speed squared. Grade acts along the direction of the chassis. The road worker advances independently of drawing and skips redundant snapshots when the browser is busy.
+`src/physics/vehicle.js` integrates forward, lateral and yaw motion plus heave, roll and pitch. Ackermann angles set the front wheel directions. A combined-slip law caps tyre force at grip coefficient times normal load, with low-speed regularization and static brake holding. Independent wheel inertias respond to tyre forces, rolling resistance and brake bias. Four preloaded spring-dampers and progressive travel stops feed load transfer back into grip. Drag and downforce use air density adjusted from 1.225 kg/m³ at 20 °C and speed squared. The local road gradient and vehicle heading determine the forward and lateral components of gravity. The road worker advances independently of drawing and skips redundant snapshots when the browser is busy.
 
-The defaults describe a generic 1,580 kg rear-wheel-drive chassis. Ratios are continuous engineering inputs. Tooth counts, reverse gearing and frame attachments are schematic. The model excludes gearbox and driveshaft compliance, unsprung mass, contact-patch detail, impacts and rollover. High-speed rotation may alias. The illustrated chassis and computed performance have no manufacturer calibration.
+The defaults describe a generic 1,580 kg rear-wheel-drive chassis. Ratios are continuous engineering inputs. Tooth counts, reverse gearing and frame attachments are schematic. The model excludes gearbox and driveshaft compliance, distributed contact-patch deformation, impacts and rollover. High-speed rotation may alias. The illustrated chassis and computed performance have no manufacturer calibration.
 
 ## Chassis, tyres and brake controls
 
@@ -72,11 +86,11 @@ In **Vehicle**, choose **Chase** and **Test track** (called **Proving ground** i
 | 0–42 m | Straight launch area |
 | 42–90 m | Wet strip. Each contact uses at least rain-level grip reduction. |
 | 99–129 m | Raised cosine ribs, 18 mm high at 3 m spacing |
-| From 95 m | A varying grade of up to ±5 percentage points adds to the configured grade. Bends begin at 135 m. |
+| From 95 m | A varying grade of up to ±5 percentage points adds to the configured grade. Bends and a gradual banking transition begin at 135 m. |
 
-For a repeatable comparison, open **Vehicle setup → Driving tests**. Both buttons start a fresh vehicle in neutral with matching wheel speed and clear the previous road log. Export **CSV** before repeating. Choose the **Bench** course and zero grade to isolate changes in grip.
+For a repeatable comparison, open **Tests** or **Vehicle setup → Driving tests**. Both buttons start a fresh vehicle in neutral with matching wheel speed and clear the previous road log. Export **CSV** before repeating. Choose the **Bench** course and zero grade to isolate changes in grip.
 
-1. Set **Entry speed** to 80 km/h, choose dry asphalt and enable ABS. Select **Braking run**. It applies 85% brake until speed falls below 0.1 m/s or 30 s elapse. Repeat in rain. The default electric chassis in the regression test stops in about 30.6 m dry and 40.3 m in rain. These are simulated examples.
+1. Set **Entry speed** to 80 km/h, choose dry asphalt and enable ABS. Select **Braking run**. It applies 85% brake until speed falls below 0.1 m/s or 30 s elapse. Repeat in rain. The default electric chassis in the regression test stops in about 31.6 m dry and 41.8 m in rain. These are simulated examples.
 2. Select **Cornering run**. The course switches to the open bench. The driver requests 3° left for four seconds with no throttle. Compare peak lateral acceleration and roll with soft and stiff anti-roll bars. The car coasts, so speed decreases.
 3. The worker pauses at completion. Read distance, elapsed time, peak acceleration magnitude in g and peak absolute roll. Changing the drive controls during a test cancels the scored run. **Launch** from a completed neutral trial selects first gear. **Reset test** returns to rest.
 

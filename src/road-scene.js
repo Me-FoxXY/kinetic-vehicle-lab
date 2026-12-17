@@ -1,3 +1,4 @@
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { coachwork } from "./vehicle-body.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -6,6 +7,37 @@ import { ratios } from "./physics/vehicle.js";
 const V = (...a) => new T.Vector3(...a),
   half = Math.PI / 2,
   turn = Math.PI * 2;
+// Bake only rigid, untextured parts. A wheel, brake and body still move independently.
+function batchRigid(parent) {
+  const buckets = new Map();
+  parent.updateWorldMatrix(true, true);
+  const inverse = parent.matrixWorld.clone().invert();
+  parent.traverse((m) => {
+    if (!m.isMesh) return;
+    if (!buckets.has(m.material)) buckets.set(m.material, []);
+    buckets.get(m.material).push(m);
+  });
+  for (const [material, meshes] of buckets) {
+    if (meshes.length < 2) continue;
+    const geometries = meshes.map((mesh) => {
+      const g = mesh.geometry;
+      g.deleteAttribute("uv");
+      if (!g.index)
+        g.setIndex(
+          Array.from({ length: g.attributes.position.count }, (_, i) => i),
+        );
+      return g.applyMatrix4(
+        new T.Matrix4().multiplyMatrices(inverse, mesh.matrixWorld),
+      );
+    });
+    const merged = mergeGeometries(geometries);
+    for (const mesh of meshes) {
+      mesh.removeFromParent();
+      mesh.geometry.dispose();
+    }
+    solid(parent, merged, material);
+  }
+}
 function group(parent, x = 0, y = 0, z = 0) {
   const g = new T.Group();
   parent.add(g);
@@ -353,6 +385,7 @@ export function roadScene(scene) {
           "x",
         );
     }
+    batchRigid(rim);
     for (const sign of [-1, 1])
       box(
         pads,
@@ -410,6 +443,7 @@ export function roadScene(scene) {
   const frontDiff = shaft(drive, steel, 0.106, 0.42, 0, 0.34, 1, "x");
   const forwardShaft = shaft(drive, dark, 0.039, 1, 0.17, 0.36, 0.6);
   const updateShell = coachwork(body, world, {
+    batchRigid,
     group,
     solid,
     box,
@@ -434,26 +468,11 @@ export function roadScene(scene) {
     const { p } = s;
     body.rotation.set(-s.pitch, 0, s.roll);
     body.position.y = s.z;
-    const spread = Number(p.view === "Exploded"),
+    const exterior = !detail && ["Body", "Chase", "Cockpit"].includes(p.view);
+    drive.visible = !exterior;
+    const spread = Number(!detail && p.view === "Exploded"),
       open = detail || spread || p.view === "Cutaway";
     const ev = p.propulsion === "Electric";
-    unit.visible = !ev;
-    unit.position.y = 0.42 + spread * 0.12;
-    motor.visible = pack.visible = p.propulsion !== "Combustion";
-    motor.position.z = ev ? 0.29 : -0.29;
-    motor.position.y = 0.37 + spread * 0.35;
-    for (const [i, cell] of cells.entries())
-      cell.material = i < s.pack.soc * cells.length ? teal : steel;
-    teal.emissive.setHex(s.pack.watts < 0 ? 0x10a852 : 0x052e35);
-    teal.emissiveIntensity = Math.min(1, Math.abs(s.pack.watts) / 30000);
-    armature.rotation.z = s.pack.angle;
-    pack.position.y = 0.16 - spread * 0.42;
-    rack.visible = !detail;
-    rack.position.z = p.wheelbase * (1 - p.front / 100) + 0.13;
-    rack.position.x = 0.14 * Math.sin((s.steering * Math.PI) / 180);
-    frontGear(s, 0, rack.position.z - 0.13, spread);
-    rearGear(s, 1, (-p.wheelbase * p.front) / 100, spread);
-    frame.visible = !detail;
     ground.visible = !detail && p.course === "Bench";
     ground.rotation.y = -s.yaw;
     grid.position.set(-(s.y % 0.5), 0.005, -(s.x % 0.5));
@@ -464,65 +483,85 @@ export function roadScene(scene) {
         0,
         p.wheelbase * (1 - p.front / 100) + s.bumpAt - s.distance + 0.8,
       );
-    clutch.rotation.z = s.crank;
-    input.rotation.z = s.input;
-    shaftOut.rotation.z = s.pulleys ? s.shaft : -s.shaft;
-    variator.visible = Boolean(s.pulleys);
-    rails.visible = !variator.visible;
-    if (s.pulleys) {
-      const spacing = 0.174 + spread * 0.19;
-      const [r, R] = s.pulleys;
-      const nx = (r - R) / spacing,
-        ny = Math.sqrt(1 - nx * nx);
-      sheaves.forEach((hub, i) => {
-        hub.position.x = i * spacing;
-        hub.scale.x = hub.scale.y = s.pulleys[i];
-        hub.rotation.z = i ? s.shaft : s.input;
-      });
-      belt.forEach((span, i) => {
-        const side = i ? 1 : -1;
-        span.position.set(
-          (spacing + nx * (r + R)) / 2,
-          (side * ny * (r + R)) / 2,
-          0,
-        );
-        span.rotation.z = -side * Math.asin(nx);
-        span.scale.x = spacing * ny;
-      });
+    rack.visible = frame.visible = !detail && !exterior;
+    pack.visible = !exterior && p.propulsion !== "Combustion";
+    if (!exterior) {
+      unit.visible = !ev;
+      unit.position.y = 0.42 + spread * 0.12;
+      motor.visible = pack.visible;
+      motor.position.z = ev ? 0.29 : -0.29;
+      motor.position.y = 0.37 + spread * 0.35;
+      for (const [i, cell] of cells.entries())
+        cell.material = i < s.pack.soc * cells.length ? teal : steel;
+      teal.emissive.setHex(s.pack.watts < 0 ? 0x10a852 : 0x052e35);
+      teal.emissiveIntensity = Math.min(1, Math.abs(s.pack.watts) / 30000);
+      armature.rotation.z = s.pack.angle;
+      pack.position.y = 0.16 - spread * 0.42;
+
+      rack.position.z = p.wheelbase * (1 - p.front / 100) + 0.13;
+      rack.position.x = 0.14 * Math.sin((s.steering * Math.PI) / 180);
+      frontGear(s, 0, rack.position.z - 0.13, spread);
+      rearGear(s, 1, (-p.wheelbase * p.front) / 100, spread);
+      clutch.rotation.z = s.crank;
+      input.rotation.z = s.input;
+      shaftOut.rotation.z = s.pulleys ? s.shaft : -s.shaft;
+      variator.visible = Boolean(s.pulleys);
+      rails.visible = !variator.visible;
+      if (s.pulleys) {
+        const spacing = 0.174 + spread * 0.19;
+        const [r, R] = s.pulleys;
+        const nx = (r - R) / spacing,
+          ny = Math.sqrt(1 - nx * nx);
+        sheaves.forEach((hub, i) => {
+          hub.position.x = i * spacing;
+          hub.scale.x = hub.scale.y = s.pulleys[i];
+          hub.rotation.z = i ? s.shaft : s.input;
+        });
+        belt.forEach((span, i) => {
+          const side = i ? 1 : -1;
+          span.position.set(
+            (spacing + nx * (r + R)) / 2,
+            (side * ny * (r + R)) / 2,
+            0,
+          );
+          span.rotation.z = -side * Math.asin(nx);
+          span.scale.x = spacing * ny;
+        });
+      }
+      plates.forEach(
+        (o, i) =>
+          (o.position.z =
+            (i % 2 ? 0.51 : -0.05) - i * (0.016 + 0.012 * (1 - s.engagement))),
+      );
+      shaftOut.position.x = 0.174 + spread * 0.19;
+      gears.forEach((pair, i) =>
+        pair.forEach(({ g, wheel, edge, R }, j) => {
+          g.visible = !s.pulleys;
+          if (!g.visible) return;
+          const selected =
+            (p.gear === i + 1 && s.shift < 0.16 && !s.box.fault) ||
+            s.box.outgoing === i + 1;
+          const ratio = p["ratio" + (i + 1)];
+          const radius = 0.174 / (1 + ratio);
+          g.position.x = j * (0.174 + spread * 0.19);
+          g.scale.x = g.scale.y = (j ? 0.174 - radius : radius) / R;
+          g.rotation.z = j ? -s.input / ratio : s.input;
+          edge.material = selected ? active : alloy;
+          wheel.material = selected ? gold : steel;
+        }),
+      );
+      prop.visible = p.drive !== "FWD";
+      diff.visible = prop.visible && !open;
+      forwardShaft.visible = p.drive !== "RWD";
+      frontDiff.visible = forwardShaft.visible && !open;
+      frontDiff.position.z = p.wheelbase * (1 - p.front / 100);
+      forwardShaft.scale.y = frontDiff.position.z;
+      forwardShaft.position.z = frontDiff.position.z / 2;
+      prop.rotation.z = s.shaft;
+      diff.position.z = (-p.wheelbase * p.front) / 100;
+      prop.position.z = (diff.position.z - 0.24) / 2;
+      prop.scale.z = (-diff.position.z - 0.24) / 1.05;
     }
-    plates.forEach(
-      (o, i) =>
-        (o.position.z =
-          (i % 2 ? 0.51 : -0.05) - i * (0.016 + 0.012 * (1 - s.engagement))),
-    );
-    shaftOut.position.x = 0.174 + spread * 0.19;
-    gears.forEach((pair, i) =>
-      pair.forEach(({ g, wheel, edge, R }, j) => {
-        g.visible = !s.pulleys;
-        if (!g.visible) return;
-        const selected =
-          (p.gear === i + 1 && s.shift < 0.16 && !s.box.fault) ||
-          s.box.outgoing === i + 1;
-        const ratio = p["ratio" + (i + 1)];
-        const radius = 0.174 / (1 + ratio);
-        g.position.x = j * (0.174 + spread * 0.19);
-        g.scale.x = g.scale.y = (j ? 0.174 - radius : radius) / R;
-        g.rotation.z = j ? -s.input / ratio : s.input;
-        edge.material = selected ? active : alloy;
-        wheel.material = selected ? gold : steel;
-      }),
-    );
-    prop.visible = p.drive !== "FWD";
-    diff.visible = prop.visible && !open;
-    forwardShaft.visible = p.drive !== "RWD";
-    frontDiff.visible = forwardShaft.visible && !open;
-    frontDiff.position.z = p.wheelbase * (1 - p.front / 100);
-    forwardShaft.scale.y = frontDiff.position.z;
-    forwardShaft.position.z = frontDiff.position.z / 2;
-    prop.rotation.z = s.shaft;
-    diff.position.z = (-p.wheelbase * p.front) / 100;
-    prop.position.z = (diff.position.z - 0.24) / 2;
-    prop.scale.z = (-diff.position.z - 0.24) / 1.05;
     wheels.forEach(
       (
         {
@@ -545,7 +584,7 @@ export function roadScene(scene) {
           front = i < 2;
         const z = (Number(front) - p.front / 100) * p.wheelbase,
           x = side * (p.track / 2 + w.offset);
-        hub.position.set(x, w.radius + w.road, z);
+        hub.position.set(x, w.hubHeight, z);
         const { depth, Disc, Pads } = w.parts;
         rim.visible = depth < 1 && p.view !== "Cutaway";
         caliper.visible = depth < 2;
@@ -621,7 +660,9 @@ export function roadScene(scene) {
     world,
     body,
     update,
+    mirror: updateShell.mirror,
     dispose() {
+      updateShell.dispose();
       world.removeFromParent();
       const materials = new Set([active, gold, steel, alloy]);
       world.traverse((o) => {

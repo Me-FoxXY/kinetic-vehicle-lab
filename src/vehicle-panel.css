@@ -1,0 +1,366 @@
+.vehicle-pad,
+.studio:not([data-lab="vehicle"]) #road .vehicle-only {
+  display: none;
+}
+.studio[data-lab="vehicle"] .road-dock {
+  padding: 11px 16px 14px;
+  max-width: 938px;
+  bottom: 16px;
+}
+.studio[data-lab="vehicle"] .road-actions {
+  margin-bottom: 9px;
+  padding-bottom: 9px;
+}
+.studio[data-lab="vehicle"] .pedals label:has(#road-clutch:disabled),
+.studio[data-lab="vehicle"] .pedals .assist:has(input:disabled) {
+  display: none;
+}
+.studio[data-lab="vehicle"] .road-rows {
+  margin: 10px 0;
+  font-variant-numeric: tabular-nums;
+}
+.studio[data-lab="vehicle"] .road-rows > div {
+  line-height: 2;
+}
+.studio[data-lab="vehicle"] .road-left .lab-row {
+  gap: 5px;
+}
+.studio[data-lab="vehicle"] .road-left button {
+  padding: 7px 6px;
+}
+#vehicle-summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 15px;
+  color: #99a8ae;
+  font-size: 10px;
+}
+#vehicle-summary > div {
+  padding: 8px 6px;
+  background: #ffffff07;
+  border-radius: 6px;
+}
+#vehicle-summary span {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 11px;
+}
+#vehicle-summary :is(b, strong) {
+  font-size: 15px;
+  font-weight: 500;
+  color: #edf7fa;
+  font-variant-numeric: tabular-nums;
+}
+#vehicle-summary small {
+  grid-column: 1/-1;
+  font-size: 11px;
+  color: #afbec0;
+}
+#vehicle-tabs {
+  display: flex;
+  padding: 3px;
+  gap: 2px;
+  margin-bottom: 16px;
+  border-radius: 7px;
+  background: #0d1114;
+}
+#vehicle-tabs button {
+  flex: 1;
+  font-size: 11.5px;
+  padding: 7px 3px;
+  background: transparent;
+  border: none;
+  color: #a9b3b9;
+}
+#vehicle-tabs button[aria-pressed="true"] {
+  background: #343c40;
+  color: #fff;
+}
+#vehicle-tabs button:hover {
+  color: #fff;
+}
+#load-split {
+  margin-top: 14px;
+  font-size: 11px;
+  color: #7ddbc9;
+}
+#load-split b {
+  float: right;
+  color: #efa974;
+  font-weight: 500;
+}
+#load-split div {
+  margin-top: 6px;
+  background: #d29567;
+  border-radius: 3px;
+  overflow: hidden;
+}
+#load-split i {
+  display: block;
+  height: 4px;
+  background: #60c2b1;
+  border-right: 2px solid #111;
+}
+.studio[data-lab="vehicle"] #wheel-data table {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.studio[data-lab="vehicle"] #wheel-data td {
+  padding: 6px 0;
+}
+.studio[data-lab="vehicle"] #wheel-data tbody tr {
+  border-top: 1px solid #ffffff0d;
+}
+.studio[data-lab="vehicle"] #wheel-data thead th {
+  padding-bottom: 6px;
+}
+@media (min-width: 971px) and (min-height: 636px) {
+  .studio[data-lab="vehicle"] :is(.road-left, .road-right) {
+    width: clamp(218px, 19vw, 258px);
+    padding: 15px;
+  }
+  .studio[data-lab="vehicle"] {
+    --bottom: 150px;
+  }
+}
+@media (max-width: 970px), (max-height: 635px) {
+  .studio[data-lab="vehicle"] #road .road-dock {
+    bottom: 8px;
+    padding: 9px;
+    max-width: 540px;
+    max-height: calc(100% - var(--bar) - 55px);
+  }
+  .studio[data-lab="vehicle"] .vehicle-pad {
+    display: block;
+  }
+  .studio[data-lab="vehicle"]
+    #road:not(.fine-control)
+    :is(.road-actions, .pedals),
+  .studio[data-lab="vehicle"]
+    #road.fine-control
+    :is(.pad-buttons, #pad-pause, #pad-reset) {
+    display: none;
+  }
+  .pad-tools,
+  .pad-buttons {
+    display: flex;
+    gap: 7px;
+  }
+  #road .pad-tools button {
+    flex: 1;
+    padding: 7px 3px;
+    font-size: 12px;
+  }
+  #road .pad-buttons button {
+    margin-top: 8px;
+    flex: 1;
+    font-size: 14px;
+    font-weight: 600;
+    min-height: 56px;
+    padding: 7px 2px;
+    border-radius: 9px;
+    background: #222b31;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  #road .pad-buttons button:is([data-press="left"], [data-press="right"]) {
+    font-size: 24px;
+  }
+  #road .pad-buttons [data-press="brake"] {
+    color: #ff9ca7;
+    background: #45222c;
+    border-color: #783746;
+    margin-left: 8px;
+  }
+  #road .pad-buttons [data-press="throttle"] {
+    color: #a1efdb;
+    background: #164138;
+    border-color: #36695f;
+  }
+  #road .pad-buttons button.pressed {
+    color: #0e191b;
+    background: #bbf2e5;
+  }
+  #road .pad-buttons [data-press="brake"].pressed {
+    background: #ff9ca7;
+  }
+  #road.fine-control .road-actions {
+    margin-top: 9px;
+  }
+  .studio[data-lab="vehicle"] #vehicle-tabs button {
+    font-size: 11px;
+  }
+  .studio[data-lab="vehicle"]:not(.focused) #viewport {
+    top: 64px;
+    bottom: 88px;
+  }
+  .studio[data-lab="vehicle"] #road.fine-control .pedals {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .studio[data-lab="vehicle"] #road.fine-control .pedals input[type="range"] {
+    width: 100%;
+  }
+}
+@media (max-height: 510px) and (min-width: 560px) {
+  .studio[data-lab="vehicle"] #road:not(.fine-control) .road-dock {
+    max-width: none;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+    border: none;
+    pointer-events: none;
+  }
+  .studio[data-lab="vehicle"] #road:not(.fine-control) .vehicle-pad {
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+  }
+  #road:not(.fine-control) .pad-tools {
+    width: 37%;
+    padding-bottom: 6px;
+  }
+  #road:not(.fine-control) .pad-buttons {
+    position: absolute;
+    inset: auto 0 0;
+    pointer-events: none;
+  }
+  #road:not(.fine-control) .pad-buttons button {
+    max-width: 13%;
+    min-height: 52px;
+  }
+  #road:not(.fine-control) .pad-buttons [data-press="brake"] {
+    margin-left: auto;
+  }
+  .vehicle-pad button {
+    pointer-events: auto;
+  }
+  .studio[data-lab="vehicle"]:not(.focused) #viewport {
+    top: 53px;
+    bottom: 25px;
+  }
+}
+
+@media (max-height: 540px) and (min-width: 560px) {
+  .studio[data-lab="vehicle"]:not(.focused) #small-stats {
+    display: flex;
+    top: calc(var(--bar) + 3px);
+    left: 10px;
+    right: auto;
+    transform: none;
+    gap: 6px;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 6px 10px;
+    background: #10161cda;
+    border-radius: 6px;
+    width: auto;
+  }
+  .studio[data-lab="vehicle"] #small-name {
+    display: none;
+  }
+  .studio[data-lab="vehicle"] #road:not(.fine-control) .pad-buttons button {
+    margin-top: 0;
+  }
+  .studio[data-lab="vehicle"] #road:not(.fine-control) .road-dock {
+    overflow: visible;
+  }
+  #road:not(.fine-control) .pad-tools {
+    width: min(40%, 340px);
+  }
+  #road:not(.fine-control) .pad-tools button {
+    background: #141b21ed;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 680px) {
+  #road .pad-tools button {
+    font-size: 11px;
+    padding-inline: 1px;
+  }
+  .studio[data-lab="vehicle"] .road-actions {
+    flex-wrap: wrap;
+  }
+}
+
+#trial-summary:not([hidden]) {
+  display: block;
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 8px;
+  color: #96e6cf;
+}
+@media (max-height: 510px) and (min-width: 560px) {
+  #road:not(.fine-control) #trial-summary:not([hidden]) {
+    position: absolute;
+    bottom: 42px;
+    padding: 4px 10px;
+    background: #111923de;
+    border-radius: 6px;
+  }
+}
+
+#road.profiling > :not(dialog) {
+  visibility: hidden;
+}
+#profile-progress {
+  color: #e6f1f3;
+  border: 1px solid #405158;
+  background: #12191ef5;
+  border-radius: 10px;
+  padding: 12px;
+  margin: auto auto 14px;
+  font-size: 13px;
+}
+#profile-progress[open] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#profile-progress::backdrop {
+  background: transparent;
+}
+#profile-meter {
+  accent-color: #70d4be;
+  width: min(30vw, 210px);
+}
+#profile-output {
+  overflow: auto;
+}
+#profile-output table {
+  width: 100%;
+  font-size: 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#profile-output :is(td, th) {
+  padding: 4px 2px;
+}
+#profile-output :is(td, th):first-child {
+  text-align: left;
+}
+
+#controller-setup .model-select {
+  margin: 12px 0;
+}
+#controller-setup output {
+  font-variant-numeric: tabular-nums;
+  color: #8ce0d4;
+}
+#controller-setup .lab-slider {
+  display: block;
+  margin: 12px 0;
+}
+#controller-setup .lab-slider output {
+  float: right;
+}
+#driver-device {
+  min-width: 0;
+  width: 100%;
+}

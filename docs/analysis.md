@@ -63,6 +63,7 @@ The file demonstrates recovery of a known input. Independent measurements are ne
 | Engine → Engineering data → Export cylinder cycle CSV | One selected cylinder or rotor face | A full sampled cycle, even when playback is paused. A stopped engine has no live trace. |
 | Dyno → CSV | One row per sweep speed | Current sweep only. Brake-specific fuel consumption is blank at non-positive brake power. |
 | Vehicle or Drivetrain → CSV | Last 6,000 road samples, nominally every 0.1 simulated seconds | Includes controls, powertrain, wheels and trajectory. Export before resetting the road test. |
+| Vehicle setup → Performance profile → CSV | One row per completed camera | [Frame intervals, renderer counters and worker frequency](vehicle-engineering.md#performance-profile). |
 | Analysis → Export CSV or Save report | Active study | Numeric results or a printable HTML report with inputs and assumptions. |
 
 **Monitor → Save** stores configuration locally. **Record** stores a short playback buffer. See [Saving and replaying](user-guide.md#saving-and-replaying) for the limits of each.
@@ -73,4 +74,4 @@ The file demonstrates recovery of a known input. Independent measurements are ne
 - `burn_fraction` measures progress through heat release. `burned_volume_fraction` estimates the hot region’s share of the chamber. Expansion of the hotter gas can make those values different. `heat_release_J_per_deg` multiplied by `6 × RPM` gives W.
 - Positive intake flow enters the chamber. Positive exhaust flow leaves it. A negative sign indicates reversal. The injection and spark flags are sampled on the angular grid.
 - The [dyno CSV](../src/physics/dyno.js) uses whole-engine brake torque and power. `peak_bar` is the maximum sampled pressure across cylinders. A cylinder trace may show a different peak.
-- The [road CSV](../src/physics/lab-worker.js) uses `FL`, `FR`, `RL` and `RR` for wheel corners. `speed_kmh` is vehicle speed, `slip_rpm` is clutch slip and the per-wheel `_slip` is dimensionless. Positive pack power is discharge. Negative pack power is charging.
+- The [road CSV](../src/physics/lab-worker.js) uses `FL`, `FR`, `RL` and `RR` for wheel corners. `speed_kmh` is vehicle speed, `slip_rpm` is clutch slip and the per-wheel `_slip` is dimensionless. Positive pack power is discharge. Negative pack power is charging. Road channels include `elevation_m`, `bank_deg` and `normal_accel_m_s2`. Each corner adds vertical hub velocity (`_hub_m_s`), signed damper force (`_damper_N`) and estimated arch clearance (`_arch_gap_mm`).

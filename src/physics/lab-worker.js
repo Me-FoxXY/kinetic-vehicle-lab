@@ -1,6 +1,7 @@
 import { startTrial } from "./course.js";
 import { Vehicle } from "./vehicle.js";
 import { sweep, tableCSV } from "./dyno.js";
+let workerTicks = 0;
 let pending = false,
   car,
   active = false,
@@ -14,7 +15,14 @@ function publish() {
   pending = true;
   postMessage({
     type: "road",
-    state: { ...car.snapshot(), playing, scale, engine: car.engine.snapshot() },
+    state: {
+      ...car.snapshot(),
+      playing,
+      scale,
+      workerTicks,
+      workerMs: performance.now(),
+      engine: car.engine.snapshot(),
+    },
   });
 }
 function record() {
@@ -24,6 +32,9 @@ function record() {
     time_s: s.time,
     distance_m: s.distance,
     grade_pct: s.courseState.grade,
+    elevation_m: s.courseState.height,
+    bank_deg: s.courseState.bank,
+    normal_accel_m_s2: s.courseState.normalG,
     offset_m: s.courseState.offset,
     verge: Number(s.courseState.offRoad),
     speed_kmh: s.speed,
@@ -92,6 +103,12 @@ function record() {
       row[name + "_" + k] = wheel[k];
     row[name + "_pad_mm"] = wheel.parts.Pads;
     row[name + "_disc_mm"] = wheel.parts.Disc;
+    row[name + "_hub_m_s"] = wheel.hubRate;
+    row[name + "_arch_gap_mm"] = 1000 * wheel.archGap;
+    row[name + "_damper_N"] = wheel.damperForce;
+    row[name + "_tyre_mm"] = wheel.deflection * 1000;
+    row[name + "_fx_N"] = wheel.fx;
+    row[name + "_fy_N"] = wheel.fy;
     row[name + "_bar_N"] = wheel.barForce;
     row[name + "_bias_Nm"] = wheel.biasTorque;
     row[name + "_wet"] = Number(Boolean(wheel.wet));
@@ -128,6 +145,12 @@ onmessage = ({ data: { type, value } }) => {
       break;
     case "resetRoad":
       car = new Vehicle(value.seed, value.settings);
+      if (value.profile) {
+        car.x = 25;
+        car.u = 25;
+        for (const w of car.wheels) w.omega = car.u / car.p.radius;
+      }
+      workerTicks = 0;
       if (value.trial) startTrial(car, value.trial);
       trace = [];
       next = 0.1;
@@ -172,6 +195,7 @@ setInterval(() => {
   last = now;
   if (!active || !car || !playing) return;
   const runningTrial = car.trial && !car.trial.complete;
+  workerTicks++;
   car.advance(dt * scale);
   if (runningTrial && car.trial.complete) {
     playing = false;

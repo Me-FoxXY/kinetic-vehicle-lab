@@ -216,8 +216,41 @@ try {
   await click("#live");
   await click("#monitor-close");
   await click("button[data-lab=vehicle]");
-  await click("#road-setup");
-  await click("#road-trials summary");
+  await click("#vehicle-tabs button:nth-child(2)");
+  await get("#road-details").getByText("Yaw rate").waitFor();
+  await click("#vehicle-tabs button:nth-child(3)");
+  await get("#road-details").getByText("Total power").waitFor();
+  await click("#vehicle-tabs button:first-child");
+  await get("#load-split").waitFor();
+  for (const size of [
+    [320, 568],
+    [390, 844],
+    [844, 390],
+    [667, 375],
+    [1024, 720],
+  ])
+    await layout(...size);
+  await layout(390, 844);
+  const gas = get('[data-press="throttle"]');
+  const { x, y } = await gas.boundingBox();
+  await page.mouse.move(x + 10, y + 10);
+  await page.mouse.down();
+  await page.keyboard.down("a");
+  assert.equal(await get("#road-throttle").inputValue(), "85");
+  assert.ok(Number(await get("#road-steer").inputValue()) > 0);
+  await page.mouse.move(10, 250);
+  await page.mouse.up();
+  assert.equal(await get("#road-throttle").inputValue(), "0");
+  await page.keyboard.up("a");
+  assert.equal(await get("#road-steer").inputValue(), "0");
+  await click("#toggle-pedals");
+  await get("#manual-pedals").waitFor();
+  await click("#toggle-pedals");
+  await click("#pad-tests");
+  await get("#trial-stop").waitFor();
+  await click("#close-road");
+  await layout(1280, 720);
+  await click("#open-trials");
   await click("#trial-stop");
   await page.waitForFunction(() =>
     document.querySelector("#live-road").innerText.includes("done"),
@@ -228,6 +261,83 @@ try {
   await page.waitForFunction(() =>
     document.querySelector("#live-road").innerText.includes("Corner · done"),
   );
+  await layout(390, 844);
+  await get("#trial-summary").waitFor();
+  assert.match(await get("#trial-summary").innerText(), /Corner/);
+  await click("#pad-reset");
+  await get("#trial-summary").waitFor({ state: "hidden" });
+  await layout(1280, 720);
+  for (const view of [
+    "Chassis",
+    "Exploded",
+    "Cutaway",
+    "Chase",
+    "Cockpit",
+    "Body",
+  ]) {
+    await get("#driving-camera").selectOption(view);
+    await page.waitForFunction(
+      (v) => document.getElementById("camera-list").value === v,
+      view,
+    );
+  }
+  // Exercise Gamepad API polling without requiring an attached wheel.
+  await page.evaluate(() => {
+    window.mockPad = {
+      id: "Test wheel",
+      connected: true,
+      index: 0,
+      axes: [0, 1, 1],
+      buttons: [],
+    };
+    Object.defineProperty(navigator, "getGamepads", {
+      configurable: true,
+      value: () => [window.mockPad],
+    });
+  });
+  await click("#road-setup");
+  await click("#controller-setup summary");
+  await click("#driver-scan");
+  await get("#map-throttle").selectOption("a1");
+  await get("#map-brake").selectOption("a2");
+  await click("#driver-learn");
+  for (const position of [-1, 1, 0]) {
+    await page.evaluate(
+      (v) => (window.mockPad.axes = [v, v || 1, v || 1]),
+      position,
+    );
+    await page.waitForFunction(
+      (v) => document.querySelector("#raw-steer").textContent === v.toFixed(2),
+      position,
+    );
+  }
+  await click("#driver-learn");
+  await click("#driver-arm");
+  assert.equal(await get("#driver-arm").innerText(), "Disable");
+  await page.evaluate(() => (window.mockPad.axes = [-0.5, 0, 0.5]));
+  const driving = () =>
+    ["steer", "throttle", "brake"].map(
+      (id) => document.getElementById("road-" + id).valueAsNumber,
+    );
+  await page.waitForFunction(() =>
+    ["steer", "throttle", "brake"].every(
+      (id) => document.getElementById("road-" + id).valueAsNumber > 0,
+    ),
+  );
+  assert.deepEqual(await page.evaluate(driving), [9.5, 47, 20]);
+  await page.evaluate(() => (window.mockPad.connected = false));
+  await page.waitForFunction(
+    () => document.querySelector("#driver-arm").innerText === "Enable",
+  );
+  assert.deepEqual(await page.evaluate(driving), [0, 0, 0]);
+  await click("#vehicle-profile summary");
+  await click("#profile-start");
+  await click("#profile-cancel");
+  await get("#profile-progress").waitFor({ state: "hidden" });
+  assert.equal(await get("#driving-camera").inputValue(), "Body");
+  await click("#close-road");
+  await click("button[data-lab=engine]");
+  await get("#play").waitFor();
   assert.deepEqual(errors, []);
   console.log("Navigation, search, focus mode and responsive controls passed.");
 } finally {

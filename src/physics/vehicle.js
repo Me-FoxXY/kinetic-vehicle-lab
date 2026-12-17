@@ -1,3 +1,4 @@
+import { rideDefaults, verticalStep, relaxForce } from "./ride.js";
 import {
   pulleyRadii,
   gearboxDefaults,
@@ -27,10 +28,10 @@ import {
 import { copyEngine } from "./dyno.js";
 import {
   courseState,
-  roadGrade,
+  roadFrame,
   verge,
   sector,
-  roadHeight,
+  trackHeight,
   sampleTrial,
 } from "./course.js";
 const G = 9.80665,
@@ -42,6 +43,7 @@ const wrap = (a) => a % (2 * Math.PI);
 export const ratios = [0, 3.6, 2.23, 1.56, 1.19, 0.96, 0.78];
 export const defaultsRoad = {
   ...chassis,
+  ...rideDefaults,
   ...gearboxDefaults,
   ...electricDefaults,
   testSpeed: 80,
@@ -170,6 +172,11 @@ export class Vehicle {
       steer: 0,
       compression: 0,
       road: 0,
+      hubZ: 0,
+      hubRate: 0,
+      hubHeight: p.radius,
+      archGap: 0.75 - 2 * p.radius,
+      damperForce: 0,
       slip: 0,
       angle: 0,
       fx: 0,
@@ -333,20 +340,23 @@ export class Vehicle {
       0.5 * 1.225 * (293.15 / (p.air + 273.15)) * speed * speed * p.area;
     this.drag = q * p.drag;
     this.downforce = q * p.downforce;
-    const slope = Math.atan(roadGrade(p, this.x) / 100),
-      weight = p.mass * G * Math.cos(slope);
+    const frame = roadFrame(this);
+    const weight = Math.max(0, p.mass * frame.normalG);
+    const sprung = p.mass - 4 * p.unsprung;
     let fx = 0,
       fy = 0,
       mz = 0,
-      fz = -weight - this.downforce,
+      fz = -this.downforce,
       mp = 0,
       mr = 0;
     const braking = p.brake > 0;
     // At rest, static contact can support a grade up to both brake and
     // tyre limits. The regularized moving-slip law alone creeps downhill.
-    const gradeForce = p.mass * G * Math.sin(slope);
+    const gradeForce = p.mass * frame.gravity * frame.forward;
+    const bankForce = p.mass * frame.gravity * frame.left;
     const held =
       braking &&
+      weight > 0 &&
       !p.throttle &&
       this.engagement === 0 &&
       speed < 0.04 &&
@@ -354,7 +364,7 @@ export class Vehicle {
       ws.every(
         (w, i) =>
           Math.abs(w.omega) < 0.2 &&
-          (Math.abs(gradeForce) * w.load) / weight <=
+          (Math.hypot(gradeForce, bankForce) * w.load) / weight <=
             Math.min(
               p.grip *
                 surfaceGrip[p.surface] *
@@ -378,47 +388,35 @@ export class Vehicle {
       // Body axes forward and left. Pitch and roll are positive nose-up and left-up.
       const x = (front ? 1 - p.front / 100 : -p.front / 100) * p.wheelbase;
       const y = ((i % 2 === 0 ? 1 : -1) * p.track) / 2;
-      const station = this.x + x * Math.cos(this.yaw) - y * Math.sin(this.yaw);
+      const station = this.x + x * frame.co - y * frame.si;
+      const lateral = this.y + x * frame.si + y * frame.co;
       const road =
-        roadHeight(p.course, station) +
+        trackHeight(p, station, lateral) -
+        frame.height -
+        frame.forward * x -
+        frame.left * y +
         roadProfile(this.distance - this.bumpAt - (front ? 0 : p.wheelbase));
-      const travel = road - this.z - x * this.pitch - y * this.roll;
-      const travelRate =
-        (road - w.road) / dt - this.dz - x * this.dpitch - y * this.droll;
-      w.road = road;
-      w.compression = travel;
-      // Opposite bar reactions cancel in heave. Use simultaneous left/right travel.
-      const oppositeRoad = roadHeight(
-        p.course,
-        station + 2 * y * Math.sin(this.yaw),
+      const reaction = verticalStep(
+        this,
+        w,
+        ws[i ^ 1],
+        dt,
+        x,
+        y,
+        front,
+        road,
+        frame.normalG,
       );
-      w.barForce =
-        1000 *
-        (front ? p.frontBar : p.rearBar) *
-        (roadHeight(p.course, station) - oppositeRoad - 2 * y * this.roll);
-      const preload = (weight * (front ? p.front : 100 - p.front)) / 200;
-      const stop =
-        Math.sign(travel) * Math.max(0, Math.abs(travel) - 0.09) * 140000;
-      w.load = Math.max(
-        0,
-        preload +
-          1000 * (p.spring * travel + p.damping * travelRate) +
-          stop +
-          w.barForce,
-      );
-      fz += w.load;
-      mp += x * w.load;
-      mr += y * w.load;
+      fz += reaction;
+      mp += x * reaction;
+      mr += y * reaction;
       const u = this.u - this.rate * y,
         v = this.v + this.rate * x;
-      Object.assign(w, wheelSetup(p, i, travel, angles[i] ?? 0, this.roll));
-      w.deflection = clamp(w.load / ((240000 * w.pressure) / 230), 0, 0.06);
-      w.radius = p.radius + 0.016 - w.deflection;
-      w.offRoad = verge(
-        p,
-        this.x + x * Math.cos(this.yaw) - y * Math.sin(this.yaw),
-        this.y + x * Math.sin(this.yaw) + y * Math.cos(this.yaw),
+      Object.assign(
+        w,
+        wheelSetup(p, i, w.compression, angles[i] ?? 0, this.roll),
       );
+      w.offRoad = verge(p, station, lateral);
       w.wet = sector(p.course, station) === "Wet strip";
       w.mu =
         grip(
@@ -433,7 +431,7 @@ export class Vehicle {
       w.vx = vx;
       w.vy = vy;
       const slide = 1 - 0.17 * clamp((Math.abs(w.slip) - 0.22) / 0.6, 0, 1);
-      Object.assign(
+      relaxForce(
         w,
         tyre(
           vx,
@@ -442,15 +440,19 @@ export class Vehicle {
           w.load,
           w.mu * slide,
         ),
+        vx,
+        p.relaxation,
+        dt,
       );
       if (held) {
         const force = (gradeForce * w.load) / weight;
+        const lateralForce = (bankForce * w.load) / weight;
         Object.assign(w, {
           omega: 0,
           slip: 0,
           angle: 0,
-          fx: force * c,
-          fy: -force * s,
+          fx: force * c + lateralForce * s,
+          fy: -force * s + lateralForce * c,
         });
       }
       const X = w.fx * c - w.fy * s,
@@ -560,11 +562,12 @@ export class Vehicle {
       );
     for (const w of ws) w.rotation = wrap(w.rotation + w.omega * dt);
     const aero = speed > 0 ? this.drag / speed : 0;
-    this.ax = (fx - aero * this.u) / p.mass - G * Math.sin(slope);
-    this.ay = (fy - aero * this.v) / p.mass;
-    this.dz += (fz / p.mass) * dt;
-    this.dpitch += ((mp + p.cg * fx) / (p.mass * p.wheelbase ** 2 * 0.22)) * dt;
-    this.droll += ((mr + p.cg * fy) / (p.mass * p.track ** 2 * 0.18)) * dt;
+    for (const w of ws) w.hubZ += dt * w.hubRate;
+    this.ax = (fx - aero * this.u - gradeForce) / p.mass;
+    this.ay = (fy - aero * this.v - bankForce) / p.mass;
+    this.dz += (fz / sprung) * dt;
+    this.dpitch += ((mp + p.cg * fx) / (sprung * p.wheelbase ** 2 * 0.22)) * dt;
+    this.droll += ((mr + p.cg * fy) / (sprung * p.track ** 2 * 0.18)) * dt;
     this.z += this.dz * dt;
     this.pitch += this.dpitch * dt;
     this.roll += this.droll * dt;

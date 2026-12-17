@@ -43,9 +43,15 @@ node --input-type=module -e "import {EngineRun} from './src/physics/runtime.js';
 
 ## Road rendering
 
-[Course functions](../src/physics/course.js) define the centreline, surface sections and rib heights used by the tyres and [road drawing](../src/vehicle-body.js). The renderer caches strip vertices and normals until the camera vehicle enters another 12 m tile or changes course. Between boundaries it translates the strips and updates the vehicle pose. This avoids rebuilding the road mesh on every snapshot. Physics continues to evaluate individual tyre contact positions at integration steps.
+The Body, Chase and Cockpit views skip posing the concealed engine and drawing the internal gearbox. Chassis, Cutaway, Exploded and Drivetrain still use the detailed assembly. The renderer combines rigid parts of the body and rims by material while retaining separate transforms for each moving wheel and brake. Roadside posts share three instance batches. These optimizations leave road integration and recording active. The [Vehicle telemetry panel](../src/vehicle-panel.js) updates readings in place.
+
+[Course functions](../src/physics/course.js) define the centreline, elevation, banking, surface sections and rib heights used by the tyres and [road drawing](../src/vehicle-body.js). The renderer caches strip vertices and normals until the camera vehicle enters another 12 m tile or changes course, grade or bank. Between boundaries it translates the strips and updates the vehicle pose. This avoids rebuilding the road mesh on every snapshot. Physics continues to evaluate individual tyre contact positions at integration steps.
 
 [Transmission logic](../src/physics/transmission.js) supplies clutch, synchronizer and ratio state. CVT pitch radii are solved on snapshot publication. [The drivetrain scene](../src/road-scene.js) consumes those radii and shaft angles. [The oscilloscope](../src/scope.js) reads the same frames as the session recorder. [Validation](../src/physics/validation.js) runs inside the analysis worker and reuses the loop integration helper for the on-screen pressure–volume reading.
+
+[Ride dynamics](../src/physics/ride.js) solves hub motion, tyre contact and force relaxation inside the road worker. [Driver input](../src/driver-input.js) maps calibrated axes and buttons to ordinary pedal and steering commands. The [cockpit](../src/cockpit.js) reads the resulting vehicle snapshot. It updates its instrument texture when a value changes and renders the mirror only in Cockpit on a visible road.
+
+The [profiler](../src/vehicle-profile.js) suspends the active road worker and creates a temporary worker running a fixed coasting test. The frame observer samples the renderer after the main pass and includes mirror draws. Completion, cancellation and viewport changes remove the observer, terminate the temporary worker and restore the previous road session and quality mode.
 
 ## Finding the implementation
 

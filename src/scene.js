@@ -1755,6 +1755,7 @@ export function createScene(container, onSelect = () => {}) {
     }
     for (const label of labelObjects) label.visible = !isolate && labelsOn;
   }
+  let profileCallback, savedQuality;
   let needsFrame = true,
     trackedPart,
     rig,
@@ -2018,15 +2019,20 @@ export function createScene(container, onSelect = () => {}) {
   }
   build(defaults);
   geometryKey = shapeKey(defaults);
+  function framing(aspect) {
+    if (roadMode === "vehicle") return Math.max(1, 1.03 / aspect);
+    if (roadMode) return Math.max(1, 1.45 / aspect);
+    return aspect < 1 ? 1.55 : aspect < 1.35 ? 1.2 : 1;
+  }
   function resize() {
     needsFrame = true;
     const { width, height } = container.getBoundingClientRect();
-    const oldFactor = camera.aspect < 1 ? 1.55 : camera.aspect < 1.35 ? 1.2 : 1;
+    const oldFactor = framing(camera.aspect);
     renderer.setSize(width, height);
     labelsRenderer.setSize(width, height);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    const newFactor = camera.aspect < 1 ? 1.55 : camera.aspect < 1.35 ? 1.2 : 1;
+    const newFactor = framing(camera.aspect);
     camera.position
       .sub(orbit.target)
       .multiplyScalar(newFactor / oldFactor)
@@ -2076,7 +2082,16 @@ export function createScene(container, onSelect = () => {}) {
       renderer.shadowMap.needsUpdate = true;
       lastShadow = now;
     }
+    const mirrorCalls =
+      roadView === "Cockpit" ? rig.mirror(renderer, scene, rig.world, now) : 0;
     renderer.render(scene, camera);
+    renderer.info.render.calls += mirrorCalls;
+    profileCallback?.(
+      now,
+      renderer.info,
+      renderer.domElement.width,
+      renderer.domElement.height,
+    );
     if (qualityReadout && fps !== undefined)
       qualityReadout.textContent = `${Math.round(fps)} fps · ${budget.ratio.toFixed(2)}× · ${renderer.info.render.calls} draws`;
     const showLabels = labelsOn && !roadMode && !isolate;
@@ -2138,6 +2153,15 @@ export function createScene(container, onSelect = () => {}) {
         ruler.start(report);
       } else ruler.clear();
     },
+    profileFrames(fn) {
+      profileCallback = fn;
+      if (fn) {
+        savedQuality = budget.mode;
+        budget.set("quality");
+        budget.ratio = 1;
+      } else budget.set(savedQuality);
+      needsFrame = true;
+    },
     bindQuality(select, stats) {
       qualityReadout = stats;
       select.onchange = () => {
@@ -2151,6 +2175,7 @@ export function createScene(container, onSelect = () => {}) {
       if (!mode) {
         if (!roadMode) return;
         scene.add(root);
+        floor.visible = floorShadow.visible = true;
         root.visible = true;
         root.scale.setScalar(1);
         root.position.set(0, 0, 0);
@@ -2182,7 +2207,10 @@ export function createScene(container, onSelect = () => {}) {
       rig ??= roadScene(scene);
       rig.world.visible = true;
       explosion = desiredExplosion = 0;
-      this.update(s.engine);
+      const exterior =
+        mode === "vehicle" && ["Body", "Chase", "Cockpit"].includes(nextView);
+      if (!exterior || changed) this.update(s.engine);
+      else needsFrame = true;
       if (root.parent !== rig.body) {
         rig.body.add(root);
         root.scale.setScalar(0.05);
@@ -2190,12 +2218,18 @@ export function createScene(container, onSelect = () => {}) {
         interior(false);
       }
       const detail = mode === "drivetrain";
-      root.visible = s.p.propulsion !== "Electric";
+      root.visible = !exterior && s.p.propulsion !== "Electric";
       root.position.y = 0.42 + (!detail && s.p.view === "Exploded" ? 0.38 : 0);
       rig.update(s, detail);
       const cockpit = roadView === "Cockpit",
         chase = roadView === "Chase";
       const outside = s.p.course !== "Bench" && !detail;
+      floor.visible = floorShadow.visible = !outside;
+      rig.world.rotation.set(
+        outside ? -Math.atan(s.courseState.forward) : 0,
+        0,
+        outside ? Math.atan(s.courseState.left) : 0,
+      );
       if (camera.far !== (outside ? 1400 : 250)) {
         camera.far = outside ? 1400 : 250;
         camera.updateProjectionMatrix();
@@ -2218,10 +2252,15 @@ export function createScene(container, onSelect = () => {}) {
               .applyQuaternion(rig.body.quaternion)
               .add(rig.body.position)
           : V(0, 2.47, -7.8);
+        eye.applyQuaternion(rig.world.quaternion);
         camera.position.copy(eye).multiplyScalar(6.5);
         orbit.target
           .copy(eye)
-          .add(V(0, cockpit ? -1.55 + s.pitch * 10 : -3.24, 12))
+          .add(
+            V(0, cockpit ? -1.55 + s.pitch * 10 : -3.24, 12).applyQuaternion(
+              rig.world.quaternion,
+            ),
+          )
           .multiplyScalar(6.5);
         orbit.update();
       } else if (changed || resetCamera) {
@@ -2235,7 +2274,7 @@ export function createScene(container, onSelect = () => {}) {
         }
         camera.position
           .copy(orbit.target)
-          .addScaledVector(offset, Math.max(1, 1.45 / camera.aspect));
+          .addScaledVector(offset, framing(camera.aspect));
         orbit.update();
       }
     },

@@ -125,7 +125,7 @@ test("The Three.js rig accepts steering, differential and workshop poses for eac
   for (const drive of ["AWD", "FWD", "RWD"]) {
     const v = ev({ drive, steer: 12 });
     v.advance(0.1);
-    for (const view of ["Chassis", "Exploded", "Cutaway", "Body"]) {
+    for (const view of ["Chassis", "Exploded", "Cutaway", "Body", "Chase", "Cockpit"]) {
       v.configure({ view });
       rig.update(v.snapshot(), false);
       rig.world.updateMatrixWorld(true);

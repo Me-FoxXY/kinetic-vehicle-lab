@@ -1,4 +1,7 @@
 import "./labs.css";
+import { driverInput } from "./driver-input.js";
+import { profiler } from "./vehicle-profile.js";
+import { vehiclePanel } from "./vehicle-panel.js";
 import { centerline, sector } from "./physics/course.js";
 import { sequence, corners, gauges } from "./physics/brake-service.js";
 import { analysisPanel } from "./analysis-panel.js";
@@ -35,6 +38,10 @@ const groups = [
   [
     "Alignment & suspension",
     [
+      ["unsprung", "Unsprung mass per wheel", 25, 75, 1, "kg"],
+      ["tyreDamping", "Tyre damping", 0, 2, 0.05, "kN·s/m"],
+      ["progression", "Damper gain per m/s", 0, 100, 5, "%"],
+      ["relaxation", "Tyre relaxation length", 0, 0.6, 0.01, "m"],
       ["camber", "Static camber", -5, 4, 0.1, "°"],
       ["caster", "Caster", 0, 12, 0.5, "°"],
       ["frontBar", "Front anti-roll rate", 0, 55, 1, "kN/m"],
@@ -109,6 +116,8 @@ const groups = [
   [
     "Air & road",
     [
+      ["bank", "Base crossfall", -8, 8, 0.5, "°"],
+      ["bankGain", "Corner banking", 0, 150, 5, "%"],
       ["grade", "Road grade", -12, 12, 0.5, "%"],
       ["drag", "Drag coefficient", 0.18, 0.7, 0.01, ""],
       ["area", "Frontal area", 1.5, 3, 0.05, "m²"],
@@ -155,18 +164,26 @@ export function setupLabs(
  <div class="road-speed"><strong id="velocity">0.0</strong> km/h <b id="gear-badge">1</b></div>
  <div class="rpm-track"><i id="road-needle"></i></div>
  <div id="road-state" role="status"></div>
+ <div class="vehicle-only" id="vehicle-summary"><div><span>Longitudinal</span><b></b> m/s²</div><div><span>Lateral</span><strong></strong> m/s²</div><small></small></div>
  <div class="road-rows" id="live-road"></div>
- <div class="lab-row"><button id="recenter">Recenter</button><button id="log">CSV ↓</button></div>
+ <div class="lab-row"><button class="vehicle-only" id="open-trials">Tests</button><button id="recenter">Recenter</button><button id="log">CSV ↓</button></div>
  </aside>
  <aside class="road-right glass">
+ <div class="vehicle-only" id="vehicle-tabs" role="group" aria-label="Vehicle telemetry"><button aria-pressed="true">Wheels</button><button aria-pressed="false">Motion</button><button aria-pressed="false">Power</button></div>
  <div class="lab-kicker" id="detail-title"></div>
  <div id="wheel-data"></div>
+ <div class="vehicle-only" id="load-split"><span></span><b></b><div><i></i></div></div>
  <div class="road-rows" id="road-details"></div>
  <canvas width="420" height="172" id="path" aria-label="Vehicle path in world coordinates"></canvas>
  <div id="path-caption"></div>
  </aside>
- <div id="dash" hidden></div>
+
  <div class="road-dock glass">
+ <div class="vehicle-pad">
+   <output id="trial-summary" hidden></output>
+   <div class="pad-tools"><button id="toggle-pedals" aria-expanded="false" aria-controls="manual-pedals">Sliders</button><button id="pad-tests">Tests</button><button id="pad-reset">Reset</button><button id="pad-pause">Pause</button></div>
+   <div class="pad-buttons"><button data-press="left" aria-label="Steer left">←</button><button data-press="right" aria-label="Steer right">→</button><button data-press="brake">Brake</button><button data-press="throttle">Drive</button></div>
+ </div>
  <div class="lab-row road-actions">
  <button class="accent" id="go">Launch</button><button id="hard-stop">Brake test</button><button id="bump">Road bump</button>
  <button id="center-wheel">Straighten</button><button id="road-pause">Pause</button>
@@ -174,7 +191,7 @@ export function setupLabs(
  <select id="road-speed" aria-label="Road simulation speed"><option value="1">1×</option><option value=".25">0.25×</option><option value=".05">0.05×</option></select>
  <span id="road-time"></span>
  </div>
- <div class="pedals">${pedals.map(slider).join("")}<label>Gear<select id="gear"><option value="auto">Auto</option>${[-1, 0, 1, 2, 3, 4, 5, 6].map((x) => `<option value="${x}">${x === -1 ? "R" : x || "N"}</option>`).join("")}</select></label>
+ <div class="pedals" id="manual-pedals">${pedals.map(slider).join("")}<label>Gear<select id="gear"><option value="auto">Auto</option>${[-1, 0, 1, 2, 3, 4, 5, 6].map((x) => `<option value="${x}">${x === -1 ? "R" : x || "N"}</option>`).join("")}</select></label>
  <label class="assist"><input type="checkbox" id="assist" checked>Auto clutch</label></div>
  </div>
  <aside class="glass drawer" id="road-drawer" hidden>
@@ -185,6 +202,11 @@ export function setupLabs(
        `<label>${["View", "Powertrain", "Test road", "Gearbox", "Drive", "Front suspension", "Surface", "Weather"][i]}<select id="option-${k}">${opts.map((v) => `<option value="${v}">${v === "strut" ? "MacPherson" : v === "wishbone" ? "Double wishbone" : v}</option>`).join("")}</select></label>`,
    )
    .join("")}</div>
+ <details class="settings-group" id="controller-setup"></details>
+ <details class="settings-group" id="vehicle-profile"><summary>Performance profile</summary>
+ <p class="hint">Six cameras · 4 seconds each · 1× resolution. Your road test pauses during the run.</p>
+ <div class="lab-row"><button id="profile-start">Run profile</button><button id="profile-export" disabled>CSV ↓</button></div>
+ <p id="profile-summary" class="hint" role="status"></p><div id="profile-output"></div></details>
  <details class="settings-group" id="road-trials"><summary>Driving tests</summary>
  ${slider(["testSpeed", "Entry speed", 30, 120, 5, "km/h"])}
  <p class="hint">Start a fresh run in neutral. Braking applies 85% pedal. Cornering holds 3° left for 4 s on the open bench. Results pause automatically.</p>
@@ -203,8 +225,11 @@ export function setupLabs(
  <p class="hint">Changes apply live. Reset test reloads the engine and keeps this setup.</p>
  ${groups.map(([title, items]) => `<details class="settings-group"><summary>${title}</summary>${items.map(slider).join("")}</details>`).join("")}
  <button class="full-button" id="default-road">Restore vehicle defaults</button>
- </aside></section>`,
+ </aside>
+ <dialog id="profile-progress"><strong id="profile-camera"></strong><progress id="profile-meter" max="4" aria-label="Camera run"></progress><button id="profile-cancel">Cancel</button></dialog>
+ </section>`,
   );
+  const updateVehicle = vehiclePanel();
   const worker = new Worker(
     new URL("./physics/lab-worker.js", import.meta.url),
     { type: "module" },
@@ -262,7 +287,101 @@ export function setupLabs(
         part: $("bay-part").value,
         mm: $("bay-size").valueAsNumber,
       });
-  const held = new Set();
+  const profiling = profiler(
+    scene,
+    () => {
+      releaseInputs();
+      post("active", false);
+      $("road-drawer").hidden = true;
+      $("road").classList.add("profiling");
+    },
+    () => {
+      $("road").classList.remove("profiling");
+      $("road-drawer").hidden = false;
+      if (car) {
+        scene.road(car, mode, true);
+        render(car);
+      }
+      post("active", true);
+    },
+  );
+  const controller = driverInput(
+    $("controller-setup"),
+    apply,
+    () =>
+      road() &&
+      !profiling() &&
+      !held.size &&
+      !car?.locked &&
+      (!car?.trial || car.trial.complete),
+  );
+  const held = new Map();
+  for (const id of [
+    "go",
+    "hard-stop",
+    "center-wheel",
+    "monitor-open",
+    "road-pause",
+    "gear",
+  ]) {
+    $(id)?.addEventListener("click", controller.release, true);
+  }
+  $("manual-pedals").addEventListener("input", controller.release, true);
+  const padButtons = [...document.querySelectorAll("[data-press]")];
+  const drivePedal = document.querySelector('[data-press="throttle"]');
+  function releaseInputs() {
+    controller.release();
+    if (!held.size) return;
+    held.clear();
+    pedalsFromKeys();
+  }
+  function openTrials() {
+    releaseInputs();
+    if ($("road-drawer").hidden) $("road-setup").click();
+    $("road-trials").open = true;
+    $("road-trials").scrollIntoView({ block: "center" });
+  }
+  $("open-trials").onclick = $("pad-tests").onclick = openTrials;
+  $("pad-reset").onclick = () => $("road-reset").click();
+  $("pad-pause").onclick = () => $("road-pause").click();
+  $("toggle-pedals").onclick = () => {
+    releaseInputs();
+    const open = $("road").classList.toggle("fine-control");
+    $("toggle-pedals").setAttribute("aria-expanded", open);
+    $("toggle-pedals").textContent = open ? "Drive pad" : "Sliders";
+  };
+  for (const button of padButtons) {
+    button.onpointerdown = (e) => {
+      if (e.button !== 0 || mode !== "vehicle" || car?.locked) return;
+      e.preventDefault();
+      button.setPointerCapture(e.pointerId);
+      if (button.dataset.press === "throttle" && car?.stopped) {
+        $("go").click();
+        return;
+      }
+      if (button.dataset.press === "throttle" && car && !car.playing)
+        post("pause");
+      if (car?.trial && !settings.gear && button.dataset.press === "throttle")
+        apply({ gear: 1, auto: settings.transmission !== "Manual" });
+      held.set(e.pointerId, button.dataset.press);
+      pedalsFromKeys();
+    };
+    button.onpointerup =
+      button.onpointercancel =
+      button.onlostpointercapture =
+        (event) => {
+          if (held.delete(event.pointerId)) pedalsFromKeys();
+        };
+    button.oncontextmenu = () => false;
+  }
+  window.addEventListener("blur", releaseInputs);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) releaseInputs();
+  });
+  window
+    .matchMedia("(max-width:970px), (max-height:635px)")
+    .addEventListener("change", releaseInputs);
+  const activeInput = (key) => [...held.values()].includes(key);
   const mapping = {
     KeyW: "throttle",
     ArrowUp: "throttle",
@@ -273,13 +392,21 @@ export function setupLabs(
     KeyD: "right",
     ArrowRight: "right",
   };
+  function steeringRequest() {
+    const direction =
+      Number(activeInput("left")) - Number(activeInput("right"));
+    return (
+      direction * Math.max(3, Math.round(40 - (car?.speed ?? 0) * 0.56) / 2)
+    );
+  }
   function pedalsFromKeys() {
+    controller.release();
+    for (const b of padButtons)
+      b.classList.toggle("pressed", activeInput(b.dataset.press));
     apply({
-      throttle: held.has("throttle") && !held.has("brake") ? 85 : 0,
-      brake: held.has("brake") ? 85 : 0,
-      steer:
-        (Number(held.has("left")) - Number(held.has("right"))) *
-        Math.max(3, 20 - (car?.speed ?? 0) * 0.28),
+      throttle: activeInput("throttle") && !activeInput("brake") ? 85 : 0,
+      brake: activeInput("brake") ? 85 : 0,
+      steer: steeringRequest(),
     });
   }
   document.addEventListener("keydown", (e) => {
@@ -288,25 +415,20 @@ export function setupLabs(
       e.ctrlKey ||
       e.altKey ||
       !mapping[e.code] ||
-      e.target.closest("input:not([type=range]),textarea,select") ||
-      (e.target.closest("input") && e.code.startsWith("Arrow")) ||
+      e.target.closest("input:not([type=range]),textarea") ||
+      (e.target.closest("input,select") && e.code.startsWith("Arrow")) ||
       document.querySelector("dialog[open]")
     )
       return;
     e.preventDefault();
     if (e.repeat) return;
-    held.add(mapping[e.code]);
+    held.set(e.code, mapping[e.code]);
     pedalsFromKeys();
   });
   document.addEventListener("keyup", (e) => {
-    if (held.delete(mapping[e.code])) pedalsFromKeys();
+    if (held.delete(e.code)) pedalsFromKeys();
   });
-  window.addEventListener("blur", () => {
-    if (held.size) {
-      held.clear();
-      pedalsFromKeys();
-    }
-  });
+
   function sync() {
     $("driving-camera").value = settings.view;
     $("course-select").value = settings.course;
@@ -351,10 +473,21 @@ export function setupLabs(
       values.assist = true;
     }
     Object.assign(settings, values);
-    sync();
+    if (
+      Object.keys(values).every((key) =>
+        ["throttle", "brake", "steer", "clutch"].includes(key),
+      )
+    ) {
+      for (const [key, , , , , unit] of pedals)
+        if (key in values) {
+          $("road-" + key).value = values[key];
+          $("val-" + key).textContent = values[key] + " " + unit;
+        }
+    } else sync();
     post("drive", values);
   }
   function reset(trial = null) {
+    releaseInputs();
     Object.assign(settings, { throttle: 0, brake: 0, steer: 0 });
     sync();
     trail = [];
@@ -383,10 +516,7 @@ export function setupLabs(
   $("trial-turn").onclick = () => startTrial("Corner");
   function show(next) {
     if (mode === next) return;
-    if (held.size) {
-      held.clear();
-      pedalsFromKeys();
-    }
+    releaseInputs();
     monitor().reset();
     const wasRoad = road();
     if (mode === "engine") {
@@ -452,6 +582,7 @@ export function setupLabs(
   $("road-setup").onclick = () => {
     $("road-drawer").hidden = !$("road-drawer").hidden;
     $("road-drawer").scrollTop = 0;
+    controller.refresh();
   };
   $("close-road").onclick = () => ($("road-drawer").hidden = true);
   $("default-road").onclick = () => {
@@ -484,13 +615,15 @@ export function setupLabs(
   };
   $("log").onclick = () => post("download");
   function path(s) {
+    const last = trail.at(-1);
+    if (last && s.time < last.time) trail = [];
     const c = $("path"),
       ctx = c.getContext("2d");
     if (
       !trail.length ||
       Math.hypot(s.x - trail.at(-1).x, s.y - trail.at(-1).y) > 0.1
     )
-      trail.push({ x: s.x, y: s.y });
+      trail.push({ x: s.x, y: s.y, time: s.time });
     if (trail.length > 500) trail.shift();
     const route = s.p.course !== "Bench";
     const ahead = route
@@ -546,35 +679,24 @@ export function setupLabs(
   function render(s) {
     const drive = mode === "drivetrain",
       p = s.p,
-      w = s.wheels,
-      deg = 180 / Math.PI;
+      w = s.wheels;
     const pack = s.pack,
       ev = p.propulsion === "Electric",
       rpm = ev ? Math.abs(pack.rpm) : s.rpm;
     $("bay-note").textContent = s.serviceNote;
     const depth = w[+$("bay-wheel").value].parts.depth;
-    $("bay-stack").innerHTML = sequence
-      .map(
-        (name, i) => `<span class="${i < depth ? "out" : ""}">${name}</span>`,
-      )
-      .join("");
+    if ($("bay-stack").dataset.depth !== String(depth)) {
+      $("bay-stack").dataset.depth = depth;
+      $("bay-stack").innerHTML = sequence
+        .map(
+          (name, i) => `<span class="${i < depth ? "out" : ""}">${name}</span>`,
+        )
+        .join("");
+    }
     for (const id of ["road-pause", "hard-stop", "bump"])
       $(id).disabled = s.locked;
     const gear =
       p.gear === -1 ? "R" : !p.gear ? "N" : ev || s.pulleys ? "D" : p.gear;
-    $("dash").hidden = drive || !["Chase", "Cockpit"].includes(p.view);
-    $("dash").innerHTML =
-      "<strong>" +
-      f(s.speed, 0) +
-      "</strong> km/h <b>" +
-      gear +
-      "</b> " +
-      f(rpm, 0) +
-      " rpm · " +
-      (ev
-        ? f(pack.soc * 100) + "% SOC"
-        : f(s.engine.thermal.coolant - 273.15, 0) + " °C") +
-      " <small>W A S D · drive</small>";
     $("velocity").textContent = f(s.speed);
     $("camera-list").value = p.view;
     $("small-name").textContent =
@@ -589,6 +711,14 @@ export function setupLabs(
     $("go").textContent = s.stopped ? "Restart" : "Launch";
     $("go").disabled = s.locked || (!ev && s.damage >= 1);
     $("road-pause").textContent = s.playing ? "Pause" : "Resume";
+    const padLabel = s.stopped ? "Restart" : "Drive";
+    if (drivePedal.textContent !== padLabel) drivePedal.textContent = padLabel;
+    drivePedal.disabled = $("go").disabled;
+    $("pad-pause").textContent = $("road-pause").textContent;
+    $("pad-pause").disabled =
+      $("open-trials").disabled =
+      $("pad-tests").disabled =
+        s.locked;
     if (studio.classList.contains("focused")) {
       $("focus-play").textContent = $("road-pause").textContent;
       $("focus-play").disabled = s.locked;
@@ -596,121 +726,105 @@ export function setupLabs(
     $("val-clutch").textContent = f(s.engagement * 100, 0) + " %";
     if (p.auto || p.assist) $("road-clutch").value = s.engagement * 100;
     $("trial-stop").disabled = $("trial-turn").disabled = s.locked;
-    const t = s.trial;
-    $("live-road").innerHTML =
-      (t
-        ? row(
-            t.type +
-              (t.interrupted
-                ? " · cancelled"
-                : t.timeout
-                  ? " · timeout"
-                  : t.complete
-                    ? " · done"
-                    : " · running"),
-            f(t.distance) + " m / " + f(t.elapsed, 2),
-            "s",
-          ) + row("Peak", f(t.peakG, 2) + " g / " + f(t.peakRoll, 2), "° roll")
-        : "") +
-      (p.course === "Proving ground"
-        ? row("Section", s.courseState.sector)
-        : "") +
-      row("Body roll", f((s.roll * 180) / Math.PI, 2), "°") +
-      (ev
-        ? ""
-        : row("Engine torque", f(s.torque, 0), "N·m") +
-          row("Engine power", f(s.power), "kW")) +
-      (p.propulsion === "Combustion"
-        ? ""
-        : row(
-            "Motor",
-            f(pack.torque, 0) + " N·m / " + f(pack.shaftW / 1000),
-            "kW",
-          ) +
-          row("Battery", f(pack.soc * 100, 2) + "% / " + f(pack.temp), "°C") +
-          row(
-            pack.watts < 0 ? "Charging" : "Discharge",
-            f(Math.abs(pack.watts) / 1000),
-            "kW",
-          ) +
-          row("DC bus", f(pack.volts, 0) + " V / " + f(pack.current, 0), "A") +
-          row("Recovered", f(pack.recoveredWh, 2), "Wh")) +
-      row(p.drive + " torque", f(s.wheelTorque, 0), "N·m") +
-      row("Longitudinal", f(s.ax, 2), "m/s²") +
-      row("Lateral", f(s.ay, 2), "m/s²") +
-      row("0–100 km/h", s.zero100 ? f(s.zero100, 2) : "—", "s") +
-      row("Brake distance", f(s.brakeDistance), "m") +
-      row("Grade", f(s.courseState.grade), "%") +
-      row(
-        "Front / rear",
-        f(s.courseState.frontLoad, 0) + " / " + f(s.courseState.rearLoad, 0),
-        "N",
-      ) +
-      (p.course !== "Bench"
-        ? row(
-            s.courseState.offRoad ? "Off road" : "Track offset",
-            f(s.courseState.offset),
-            "m",
-          )
-        : "");
-    $("wheel-data").innerHTML = drive
-      ? ""
-      : `<table><thead><tr><th></th><th>N</th><th>Slip</th><th>mm</th></tr></thead><tbody>${w.map((a, i) => `<tr><th>${["FL", "FR", "RL", "RR"][i]}</th><td>${f(a.load, 0)}</td><td class="${Math.abs(a.slip) > 0.15 ? "warning" : ""}">${f(100 * a.slip, 0)}%</td><td>${f(a.compression * 1000)}</td></tr>`).join("")}</tbody></table>`;
-    $("road-details").innerHTML =
-      drive && ev
+    if (!drive) updateVehicle(s);
+    else {
+      const t = s.trial;
+      $("live-road").innerHTML =
+        (t
+          ? row(
+              t.type +
+                (t.interrupted
+                  ? " · cancelled"
+                  : t.timeout
+                    ? " · timeout"
+                    : t.complete
+                      ? " · done"
+                      : " · running"),
+              f(t.distance) + " m / " + f(t.elapsed, 2),
+              "s",
+            ) +
+            row("Peak", f(t.peakG, 2) + " g / " + f(t.peakRoll, 2), "° roll")
+          : "") +
+        (p.course === "Proving ground"
+          ? row("Section", s.courseState.sector)
+          : "") +
+        row("Body roll", f((s.roll * 180) / Math.PI, 2), "°") +
+        (ev
+          ? ""
+          : row("Engine torque", f(s.torque, 0), "N·m") +
+            row("Engine power", f(s.power), "kW")) +
+        (p.propulsion === "Combustion"
+          ? ""
+          : row(
+              "Motor",
+              f(pack.torque, 0) + " N·m / " + f(pack.shaftW / 1000),
+              "kW",
+            ) +
+            row("Battery", f(pack.soc * 100, 2) + "% / " + f(pack.temp), "°C") +
+            row(
+              pack.watts < 0 ? "Charging" : "Discharge",
+              f(Math.abs(pack.watts) / 1000),
+              "kW",
+            ) +
+            row(
+              "DC bus",
+              f(pack.volts, 0) + " V / " + f(pack.current, 0),
+              "A",
+            ) +
+            row("Recovered", f(pack.recoveredWh, 2), "Wh")) +
+        row(p.drive + " torque", f(s.wheelTorque, 0), "N·m") +
+        row("Longitudinal", f(s.ax, 2), "m/s²") +
+        row("Lateral", f(s.ay, 2), "m/s²") +
+        row("0–100 km/h", s.zero100 ? f(s.zero100, 2) : "—", "s") +
+        row("Brake distance", f(s.brakeDistance), "m") +
+        row("Grade", f(s.courseState.grade), "%") +
+        row(
+          "Front / rear",
+          f(s.courseState.frontLoad, 0) + " / " + f(s.courseState.rearLoad, 0),
+          "N",
+        ) +
+        (p.course !== "Bench"
+          ? row(
+              s.courseState.offRoad ? "Off road" : "Track offset",
+              f(s.courseState.offset),
+              "m",
+            )
+          : "");
+      $("wheel-data").hidden = true;
+      $("road-details").innerHTML = ev
         ? row("Reduction", f(p.reduction, 2)) +
           row("Final drive", f(p.final, 2)) +
           row("Motor", f(pack.rpm, 0), "RPM") +
           row("Regen at axle", f(pack.regenNm, 0), "N·m") +
           row("Discharged", f(pack.usedWh, 2), "Wh") +
           row("Drive losses", f(pack.heatWh, 2), "Wh")
-        : drive
-          ? row(p.transmission + " ratio", f(s.ratio, 2)) +
-            row("Clutch temp", f(s.box.temperature), "°C") +
-            (s.pulleys
-              ? row(
-                  "Pulley radii",
-                  s.pulleys.map((r) => f(r * 1000, 1)).join(" / "),
-                  "mm",
-                )
-              : row("Synchronizer", f(s.box.syncError, 0), "RPM")) +
-            (p.transmission === "DCT"
-              ? row("Outgoing clutch", f(s.box.secondary, 0), "N·m")
-              : "") +
-            row("Final drive", f(p.final, 2)) +
-            row("Clutch", f(s.transfer, 0), "N·m") +
-            row("Slip", f(s.slipRPM, 0), "RPM") +
-            row("Friction heat", f(s.heat / 1000), "kJ") +
-            row("Gear loss", f(s.loss / 1000, 2), "kW") +
-            row("Prop shaft", f(s.outputRPM, 0), "RPM") +
-            row(
-              "Rear L / R",
-              w
-                .slice(2)
-                .map((a) => f((a.omega * 30) / Math.PI, 0))
-                .join(" / "),
-              "RPM",
-            )
-          : row(
-              "Front L / R",
-              w
-                .slice(0, 2)
-                .map((a) => f(a.steer * deg))
-                .join(" / "),
-              "°",
-            ) +
-            row("Yaw rate", f(s.rate * deg), "°/s") +
-            row(
-              "Roll / pitch",
-              f(s.roll * deg) + " / " + f(s.pitch * deg),
-              "°",
-            ) +
-            row("Net braking", f(s.brakeForce, 0), "N") +
-            row(
-              "Drag / downforce",
-              f(s.drag, 0) + " / " + f(s.downforce, 0),
-              "N",
-            );
+        : row(p.transmission + " ratio", f(s.ratio, 2)) +
+          row("Clutch temp", f(s.box.temperature), "°C") +
+          (s.pulleys
+            ? row(
+                "Pulley radii",
+                s.pulleys.map((r) => f(r * 1000, 1)).join(" / "),
+                "mm",
+              )
+            : row("Synchronizer", f(s.box.syncError, 0), "RPM")) +
+          (p.transmission === "DCT"
+            ? row("Outgoing clutch", f(s.box.secondary, 0), "N·m")
+            : "") +
+          row("Final drive", f(p.final, 2)) +
+          row("Clutch", f(s.transfer, 0), "N·m") +
+          row("Slip", f(s.slipRPM, 0), "RPM") +
+          row("Friction heat", f(s.heat / 1000), "kJ") +
+          row("Gear loss", f(s.loss / 1000, 2), "kW") +
+          row("Prop shaft", f(s.outputRPM, 0), "RPM") +
+          row(
+            "Rear L / R",
+            w
+              .slice(2)
+              .map((a) => f((a.omega * 30) / Math.PI, 0))
+              .join(" / "),
+            "RPM",
+          );
+    }
     $("road-title").textContent =
       (ev
         ? "EV"
@@ -728,18 +842,25 @@ export function setupLabs(
       .filter(Boolean)
       .map((x) => " · " + x)
       .join("");
-    path(s);
+    const mapVisible = drive || p.course !== "Bench" || s.distance > 0;
+    $("path").hidden = $("path-caption").hidden = !mapVisible;
+    if (mapVisible) path(s);
   }
   worker.onmessage = ({ data }) => {
     if (data.type === "download")
       return download("kinetic-road-test.csv", data.csv);
     requestAnimationFrame(() => post("drawn"));
     car = data.state;
-    if (!road()) return;
+    if (!road() || profiling()) return;
     if (monitor().feed(car, true)) return;
     scene?.road(car, mode);
     if (!car.playing || performance.now() - lastUI >= 85) {
       lastUI = performance.now();
+      if (
+        (activeInput("left") || activeInput("right")) &&
+        steeringRequest() !== settings.steer
+      )
+        apply({ steer: steeringRequest() });
       render(car);
     }
   };
@@ -763,14 +884,17 @@ export function setupLabs(
       scene?.road(s, mode);
       render(s);
     },
-    suspend: () => post("active", false),
+    suspend: () => {
+      releaseInputs();
+      post("active", false);
+    },
     resume: () => post("active", true),
     ready() {
       if (tabs[0].disabled) tabs.forEach((b) => (b.disabled = false));
     },
     engine: () => mode === "engine",
     key(e) {
-      if (road() && e.code === "Space") {
+      if (road() && !profiling() && e.code === "Space") {
         e.preventDefault();
         post("pause");
       }

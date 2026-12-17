@@ -11,6 +11,7 @@
 | Compare layouts, firing orders and displacements | [Engine family table](user-guide.md#engine-families) |
 | Understand calculated pressure, combustion, lubrication and component loads | [Engine model and limits](engine.md) |
 | Drive a vehicle, change propulsion or inspect brakes | [Drivetrain and vehicle](vehicle.md) |
+| Set up a wheel, profile cameras or study suspension response | [Vehicle engineering](vehicle-engineering.md) |
 | Compare torque curves, run a study or read CSV units | [Dyno, analysis and data export](analysis.md) |
 | Trace a reading from the physics worker to the screen | [Architecture and development](architecture.md) |
 | Find background material for the models | [Engineering references](references.md) |
@@ -22,9 +23,11 @@
 - **Dynamometer calibration** — [import eight synthetic V12 readings](analysis.md#try-a-calibration-file) and compare fit and check errors.
 - **Road testing** — [drive a course](vehicle.md#driving), then export the [wheel and road measurements](analysis.md#choosing-an-export).
 
+[Proposed phases 46–50](roadmap.md) cover handling tests, comparison, durability, validation and release checks.
+
 ## Phase index
 
-The guides group the first 40 development phases by topic. Use this table to find a phase by number.
+The guides group the first 45 development phases by topic. Use this table to find a phase by number.
 
 | Phase | Topic |
 | --- | --- |
@@ -68,3 +71,8 @@ The guides group the first 40 development phases by topic. Use this table to fin
 | 38 | [Proving ground and driving tests](vehicle.md#proving-ground-and-driving-tests) |
 | 39 | [Oscilloscope and fault replay](user-guide.md#oscilloscope-and-fault-replay) |
 | 40 | [Convergence and energy balance](analysis.md#convergence-and-energy-balance) and [rendering optimization](architecture.md#road-rendering) |
+| 41 | [Vehicle performance profiling](vehicle-engineering.md#performance-profile) |
+| 42 | [Body and cockpit](vehicle-engineering.md#body-and-cockpit) |
+| 43 | [Gamepad and steering wheel](vehicle-engineering.md#controller-setup) |
+| 44 | [Tyres and suspension](vehicle-engineering.md#tyres-and-suspension) |
+| 45 | [Elevation, bank and contact geometry](vehicle-engineering.md#track-geometry) |

@@ -233,8 +233,7 @@
     .engine-labels,
     #compact-tools,
     #small-stats,
-    .control-dock .systems,
-    #dash
+    .control-dock .systems
   ) {
   display: none !important;
 }
@@ -537,9 +536,6 @@
   }
   .studio .road-dock .lab-slider input {
     margin-top: 9px;
-  }
-  .studio #dash {
-    display: none;
   }
 }
 @media (max-width: 760px) {
