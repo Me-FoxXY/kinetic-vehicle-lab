@@ -1,3 +1,4 @@
+import { convergence } from "./validation.js";
 import { validateCurve, endurance } from "./experiments.js";
 import { copyEngine, settleBoost } from "./dyno.js";
 import { layouts } from "./layout.js";
@@ -60,6 +61,7 @@ function axis(center, step, min, max) {
   return Array.from({ length: 5 }, (_, i) => +(start + i * step).toFixed(2));
 }
 export function analyse(seed, o, progress = () => {}) {
+  if (o.study === "convergence") return convergence(seed, o, progress);
   if (o.study === "validate") return validateCurve(seed, o, progress);
   if (o.study === "endurance") return endurance(seed, o, progress);
   const p = seed.config,

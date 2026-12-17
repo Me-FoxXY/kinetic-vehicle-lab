@@ -4,7 +4,7 @@
 
 The two road workspaces share a vehicle. Switching between them keeps the current run. **Engine** and **Dyno** use a separate bench. Start with a [dyno sweep](analysis.md#dynamometer) if you want to compare engine output before launching.
 
-[Drivetrain](#drivetrain) · [Driving](#driving) · [Vehicle dynamics](#vehicle-dynamics) · [Chassis, tyres and brake controls](#chassis-tyres-and-brake-controls) · [Hybrid and electric drive](#hybrid-and-electric-drive) · [Vehicle assembly](#vehicle-assembly) · [Virtual workshop](#virtual-workshop)
+[Drivetrain](#drivetrain) · [Gearbox](#gearbox-and-clutch) · [Tyre load](#tyre-load-and-roll-control) · [Test runs](#proving-ground-and-driving-tests) · [Driving](#driving) · [Vehicle dynamics](#vehicle-dynamics) · [Chassis, tyres and brake controls](#chassis-tyres-and-brake-controls) · [Hybrid and electric drive](#hybrid-and-electric-drive) · [Vehicle assembly](#vehicle-assembly) · [Virtual workshop](#virtual-workshop)
 
 ## Drivetrain
 
@@ -13,6 +13,25 @@ The two road workspaces share a vehicle. Switching between them keeps the curren
 - **Launch** commands 70% throttle with the brakes released. The default six-speed automatic manages shifts and clutch take-up. Select R, N or a forward gear for manual shifting. Disable **Auto clutch** to control engagement from 0% open to 100% closed. A high gear at low speed can stall the engine. Select neutral or disengage the clutch before restarting.
 - **Vehicle setup** exposes individual ratios, final drive, transmission efficiency and clutch capacity. The selected forward gear pair is highlighted in amber. The steering and brake controls remain live in both views.
 - Each engine integration step predicts engine and driven wheel speeds. A bounded clutch impulse closes the speed difference when possible and slips above the torque limit. The reaction loads the crank. Transmission efficiency applies in the direction of power flow. At zero limited-slip setting each axle shares torque equally between its wheels. A fuel cut at 5,800 RPM resumes below 5,500 RPM. Gear changes, the starter and assisted clutch use simplified controls.
+
+## Gearbox and clutch
+
+![Drivetrain view with the CVT belt and calculated pulley radii at 52.6 km/h](cvt.png)
+
+Open **Drivetrain → Vehicle setup → Gearbox**. Use **Transmission** for clutch, synchronizer and CVT settings. The dock’s **Gear** selector lets you request a specific gear or return to automatic shifting. The electric powertrain bypasses the combustion gearbox.
+
+| Gearbox | Behaviour to observe |
+| --- | --- |
+| Manual | Choose a gear. Turn off **Auto clutch** to control engagement directly. |
+| Automatic | A six-speed controller checks driven and road speeds before upshifting or downshifting. It uses a friction clutch for launch. |
+| DCT | During odd/even changes the outgoing clutch carries load while the next input shaft synchronizes. The two torque limits cross over during the final 0.16 s. Watch **Outgoing clutch** at 0.05×. |
+| CVT | The ratio moves towards the target engine speed at up to 2.5 ratio units per second. First and sixth gear settings bound the ratio. The two pitch radii follow the ratio and a constant 0.8 m belt length at 174 mm shaft spacing. |
+
+The synchronizer matches a 0.015 kg·m² equivalent inertia against vehicle speed. Engagement requires less than 20 RPM mismatch and an input speed within the engagement window. For a fault demonstration, start a fresh manual test, set **Synchronizer torque** to zero, launch in first and request second while moving. A mismatch lasting 1.2 s trips **TR01** and interrupts engine torque. Restore synchronizer torque and **Reset test** before repeating.
+
+Clutch slip power heats a shared 4,200 J/K thermal mass. Cooling depends on speed and the **Clutch cooling** multiplier. **Clutch capacity loss** reduces available torque independently. Fade begins above 220 °C (**TR02**). Reaching 380 °C trips a latched overheat fault (**TR01**). A test reset replaces the assembly. These illustrative thresholds describe the simulation only.
+
+The model approximates synchronizer work against a prescribed output speed. It omits torque-converter fluid dynamics, CVT belt slip and separate clutch-pack temperatures. The DCT shares the schematic gear layout. Amber marks active gear pairs. The CVT view shows effective belt radii and tangent spans.
 
 ## Driving
 
@@ -28,7 +47,7 @@ Use **Vehicle** to monitor wheel loads in newtons, signed slip and suspension tr
 
 `src/physics/vehicle.js` integrates forward, lateral and yaw motion plus heave, roll and pitch. Ackermann angles set the front wheel directions. A combined-slip law caps tyre force at grip coefficient times normal load, with low-speed regularization and static brake holding. Independent wheel inertias respond to tyre forces, rolling resistance and brake bias. Four preloaded spring-dampers and progressive travel stops feed load transfer back into grip. Drag and downforce use air density adjusted from 1.225 kg/m³ at 20 °C and speed squared. Grade acts along the direction of the chassis. The road worker advances independently of drawing and skips redundant snapshots when the browser is busy.
 
-The defaults describe a generic 1,580 kg rear-wheel-drive chassis. Ratios are continuous engineering inputs. Tooth counts, reverse gearing and frame attachments are schematic. The model excludes synchronizers, gearbox and driveshaft compliance, unsprung mass, contact-patch detail, impacts and rollover. High-speed rotation may alias. The illustrated chassis and computed performance have no manufacturer calibration.
+The defaults describe a generic 1,580 kg rear-wheel-drive chassis. Ratios are continuous engineering inputs. Tooth counts, reverse gearing and frame attachments are schematic. The model excludes gearbox and driveshaft compliance, unsprung mass, contact-patch detail, impacts and rollover. High-speed rotation may alias. The illustrated chassis and computed performance have no manufacturer calibration.
 
 ## Chassis, tyres and brake controls
 
@@ -37,6 +56,31 @@ Under **Vehicle setup**, choose front, rear or all-wheel drive. Adjust front tor
 - Front-view suspension geometry approximates upper and lower wishbone arcs or a MacPherson front strut. Toe, caster, camber, roll and compression change wheel angles. Load and inflation affect deflection and rolling radius.
 - Per-wheel slip work and rolling losses heat tyres. An ideal-gas approximation updates gauge pressure. Wear accumulates with sliding work. Brake torque and wheel speed heat each disc, with progressive fade above 350 °C. Airflow cools the tyres and discs, including after stopping.
 - Optional ABS modulates wheel braking using slip. Traction control reduces clutch torque capacity. Stability control brakes one wheel based on yaw-rate error. These simplified feedback controllers and empirical grip multipliers model tendencies only. Weather changes available grip without simulating water flow.
+
+## Tyre load and roll control
+
+- Under **Alignment & suspension**, change front and rear anti-roll rates independently. Each bar applies equal and opposite forces proportional to the difference in left and right travel before contact loads are limited to zero. Increasing front stiffness shifts more lateral load transfer to the front axle. **Bump toe per 50 mm** adds a signed toe change with spring travel.
+- Under **Tyre & differential setup**, load sensitivity applies a bounded multiplier `(wheel load / 4000 N)^(-sensitivity / 100)` to the grip coefficient. Zero gives load-independent friction. The existing temperature, pressure, slip, camber, surface and weather terms still apply.
+- **Torque-sensitive locking** adds a percentage of the previous step’s absolute nominal wheel drive torque to **LSD transfer limit**. Opposite torques resist relative wheel rotation without adding net axle torque. Set both to zero for an open differential.
+
+## Proving ground and driving tests
+
+In **Vehicle**, choose **Chase** and **Test track** (called **Proving ground** in Vehicle setup), then **Launch**. The path preview colours the wet section blue and the ripples brown. The horizontal station is measured along the initial world axis.
+
+| Station | Surface and geometry |
+| --- | --- |
+| 0–42 m | Straight launch area |
+| 42–90 m | Wet strip. Each contact uses at least rain-level grip reduction. |
+| 99–129 m | Raised cosine ribs, 18 mm high at 3 m spacing |
+| From 95 m | A varying grade of up to ±5 percentage points adds to the configured grade. Bends begin at 135 m. |
+
+For a repeatable comparison, open **Vehicle setup → Driving tests**. Both buttons start a fresh vehicle in neutral with matching wheel speed and clear the previous road log. Export **CSV** before repeating. Choose the **Bench** course and zero grade to isolate changes in grip.
+
+1. Set **Entry speed** to 80 km/h, choose dry asphalt and enable ABS. Select **Braking run**. It applies 85% brake until speed falls below 0.1 m/s or 30 s elapse. Repeat in rain. The default electric chassis in the regression test stops in about 30.6 m dry and 40.3 m in rain. These are simulated examples.
+2. Select **Cornering run**. The course switches to the open bench. The driver requests 3° left for four seconds with no throttle. Compare peak lateral acceleration and roll with soft and stiff anti-roll bars. The car coasts, so speed decreases.
+3. The worker pauses at completion. Read distance, elapsed time, peak acceleration magnitude in g and peak absolute roll. Changing the drive controls during a test cancels the scored run. **Launch** from a completed neutral trial selects first gear. **Reset test** returns to rest.
+
+The road CSV adds gearbox type, shift error, clutch and synchronizer heat, outgoing torque, transmission fault, course section, test results, roll, yaw rate and per-wheel grip, wet contact, bar force and differential bias. Brake and cornering peaks are computed at integration steps. The CSV samples are less frequent.
 
 ## Hybrid and electric drive
 

@@ -4,7 +4,7 @@
 
 Start in **Engine**. The default warm V12 runs under a speed governor at 1,800 RPM. The time scale starts at 0.02×, so one simulated second takes about 50 seconds of wall time.
 
-[Navigation](#navigation) · [Workspace controls](#workspace-controls) · [Engine experiments](#engine-experiments) · [Combustion timeline](#combustion-timeline) · [Inspection and measurement](#inspection-and-measurement) · [Saving and replaying](#saving-and-replaying) · [Rendering and sound](#rendering-and-sound) · [Reading the 3D model](#reading-the-3d-model) · [Engine families](#engine-families)
+[Navigation](#navigation) · [Workspace controls](#workspace-controls) · [Engine experiments](#engine-experiments) · [Combustion timeline](#combustion-timeline) · [Inspection and measurement](#inspection-and-measurement) · [Saving and replaying](#saving-and-replaying) · [Oscilloscope](#oscilloscope-and-fault-replay) · [Rendering and sound](#rendering-and-sound) · [Reading the 3D model](#reading-the-3d-model) · [Engine families](#engine-families)
 
 ## Navigation
 
@@ -66,6 +66,15 @@ Try removing the Wankel rotor before the side plate. Then remove the plate and r
 - **Engineering data** includes the selected cylinder’s pressure–volume loop and a whole-engine energy budget. Exhaust energy is the closing remainder. The budget includes the alternator and belt-driven compressor.
 - **Monitor → Record** captures up to 30 seconds of wall time at about 10 snapshots per second. **Stop**, **Replay**, scrub or return to **Live**. Record twice in the same workspace to compare peak power and torque or road speed. Leaving a workspace or resetting the engine clears the temporary recording. Replay uses sampled states and does not archive every cycle trace. Use CSV for data analysis.
 - In the Engine monitor, **Save** stores a named engine and vehicle configuration in local browser storage. **Load** starts fresh with these settings. Temperatures, fluid inventories, battery state, wear, road position and recordings are excluded. Road throttle, brake and steering are cleared. Use the same browser and local server address to access saved setups.
+
+## Oscilloscope and fault replay
+
+1. Open **Monitor** and use **Jump to section → Oscilloscope**. Choose two signals. Each trace shows its current value and visible minimum and maximum. The vertical scales are independent. Horizontal position represents wall time. The readout also gives simulated time.
+2. Try **Oil** and **Film** during a leak, or **Speed** and **Clutch** during a launch. The live display keeps up to 100 samples. Press **Record** to capture a session. The recorder keeps up to 300 snapshots or 30 seconds, whichever comes first.
+3. Red marks show a fault at the start of the recording, a code appearing or clearing, or a stop. The recorder also samples on these transitions. A recorded transmission trip or terminal engine fault (SIM09 or SIM15) ends capture automatically.
+4. After capture, choose a fault entry or click a trace. The white cursor, sensor readings and 3D view use the same recorded frame. Select **Replay** to continue from that point. **Live** returns the 3D view to the current solver state. The captured trace remains available until a new recording or workspace reset.
+
+The scope samples displayed snapshots at about 10 Hz of wall time. Fast events between snapshots may be missed. For crank-resolved combustion, open **Engineering data → Pressure–volume loop**. The chart reports the selected chamber’s integrated loop work and indicated mean effective pressure (work divided by swept volume). Export the cycle CSV for each angle sample.
 
 ## Rendering and sound
 

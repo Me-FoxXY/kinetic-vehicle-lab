@@ -1,3 +1,4 @@
+import { startTrial } from "./course.js";
 import { Vehicle } from "./vehicle.js";
 import { sweep, tableCSV } from "./dyno.js";
 let pending = false,
@@ -29,11 +30,28 @@ function record() {
     rpm: s.rpm,
     gear: s.p.gear,
     gear_ratio: s.ratio,
+    clutch_C: s.box.temperature,
+    clutch_heat_J: s.heat,
+    clutch_fade: s.box.fade,
+    sync_error_rpm: s.box.syncError,
+    sync_heat_J: s.box.syncHeat,
+    shift_fault: Number(Boolean(s.box.fault)),
+    outgoing_Nm: s.box.secondary,
+    roll_deg: (s.roll * 180) / Math.PI,
+    yaw_rate_deg_s: (s.rate * 180) / Math.PI,
+    trial_peak_g: s.trial?.peakG,
+    trial_complete: Number(Boolean(s.trial?.complete)),
     final_drive: s.p.final,
     throttle_pct: s.p.throttle,
     brake_pct: s.p.brake,
     steer_deg: s.steering,
     propulsion: s.p.propulsion,
+    gearbox: s.p.propulsion === "Electric" ? "Fixed" : s.p.transmission,
+    transmission_fault: s.box.fault,
+    sector: s.courseState.sector,
+    trial: s.trial?.type,
+    trial_distance_m: s.trial?.distance,
+    trial_interrupted: Number(Boolean(s.trial?.interrupted)),
     combined_kW: s.combinedKW,
     regen_axle_Nm: s.pack.regenNm,
     motor_rpm: s.pack.rpm,
@@ -74,6 +92,10 @@ function record() {
       row[name + "_" + k] = wheel[k];
     row[name + "_pad_mm"] = wheel.parts.Pads;
     row[name + "_disc_mm"] = wheel.parts.Disc;
+    row[name + "_bar_N"] = wheel.barForce;
+    row[name + "_bias_Nm"] = wheel.biasTorque;
+    row[name + "_wet"] = Number(Boolean(wheel.wet));
+    row[name + "_mu"] = wheel.mu;
     row[name + "_N"] = wheel.load;
     row[name + "_slip"] = wheel.slip;
     row[name + "_travel_mm"] = wheel.compression * 1000;
@@ -106,6 +128,7 @@ onmessage = ({ data: { type, value } }) => {
       break;
     case "resetRoad":
       car = new Vehicle(value.seed, value.settings);
+      if (value.trial) startTrial(car, value.trial);
       trace = [];
       next = 0.1;
       record();
@@ -148,7 +171,15 @@ setInterval(() => {
     dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (!active || !car || !playing) return;
+  const runningTrial = car.trial && !car.trial.complete;
   car.advance(dt * scale);
+  if (runningTrial && car.trial.complete) {
+    playing = false;
+    record();
+    next = car.time + 0.1;
+    publish();
+    return;
+  }
   if (car.time >= next) {
     record();
     next += 0.1;

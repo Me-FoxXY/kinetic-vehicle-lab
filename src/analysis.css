@@ -372,3 +372,33 @@
     min-width: 0;
   }
 }
+
+.convergence {
+  grid-column: 1/-1;
+  overflow: auto;
+  min-width: 0;
+}
+.convergence table {
+  width: 100%;
+  font: 12px monospace;
+  border-collapse: collapse;
+}
+.convergence th,
+.convergence td {
+  padding: 8px;
+  border-bottom: 1px solid #ffffff17;
+  text-align: right;
+}
+.convergence th:first-child {
+  text-align: left;
+  color: #a9b8c5;
+}
+.convergence td:last-child {
+  color: #74ded0;
+}
+.convergence p {
+  max-width: 85ch;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #b1bfcd;
+}

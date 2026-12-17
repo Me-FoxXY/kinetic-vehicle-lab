@@ -143,6 +143,20 @@ export function roadScene(scene) {
     );
   shaft(input, alloy, 0.03, 0.85, 0, 0, 0.07);
   shaft(shaftOut, steel, 0.036, 0.83, 0, 0, -0.13);
+  const variator = group(unit, 0, 0, 0.08);
+  const sheaves = [0, 1].map(() => {
+    const hub = group(variator);
+    for (const sign of [-1, 1]) {
+      shaft(hub, steel, 1, 0.018, 0, 0, sign * 0.032);
+      ring(hub, alloy, 0.93, 0.029, 0, 0, sign * 0.041);
+      box(hub, gold, 0.62, 0, sign * 0.042, 0.44, 0.09, 0.003);
+    }
+    shaft(hub, dark, 0.97, 0.05);
+    return hub;
+  });
+  const belt = [-1, 1].map(() =>
+    box(variator, rubber, 0, 0, 0, 1, 0.008, 0.044, 0.002),
+  );
   const gears = [];
   for (let i = 1; i <= 6; i++) {
     const z = 0.32 - (i - 1) * 0.12,
@@ -169,9 +183,10 @@ export function roadScene(scene) {
     }
     gears.push(pair);
   }
+  const rails = group(unit);
   for (const y of [-0.155, 0.155]) {
-    shaft(unit, steel, 0.012, 0.82, -0.03, y, 0);
-    shaft(unit, steel, 0.012, 0.82, 0.202, y, 0);
+    shaft(rails, steel, 0.012, 0.82, -0.03, y, 0);
+    shaft(rails, steel, 0.012, 0.82, 0.202, y, 0);
   }
   const prop = group(drive, 0, 0.37, -0.8);
   shaft(prop, dark, 0.054, 1.05);
@@ -451,19 +466,46 @@ export function roadScene(scene) {
       );
     clutch.rotation.z = s.crank;
     input.rotation.z = s.input;
-    shaftOut.rotation.z = -s.shaft;
+    shaftOut.rotation.z = s.pulleys ? s.shaft : -s.shaft;
+    variator.visible = Boolean(s.pulleys);
+    rails.visible = !variator.visible;
+    if (s.pulleys) {
+      const spacing = 0.174 + spread * 0.19;
+      const [r, R] = s.pulleys;
+      const nx = (r - R) / spacing,
+        ny = Math.sqrt(1 - nx * nx);
+      sheaves.forEach((hub, i) => {
+        hub.position.x = i * spacing;
+        hub.scale.x = hub.scale.y = s.pulleys[i];
+        hub.rotation.z = i ? s.shaft : s.input;
+      });
+      belt.forEach((span, i) => {
+        const side = i ? 1 : -1;
+        span.position.set(
+          (spacing + nx * (r + R)) / 2,
+          (side * ny * (r + R)) / 2,
+          0,
+        );
+        span.rotation.z = -side * Math.asin(nx);
+        span.scale.x = spacing * ny;
+      });
+    }
     plates.forEach(
       (o, i) =>
         (o.position.z =
           (i % 2 ? 0.51 : -0.05) - i * (0.016 + 0.012 * (1 - s.engagement))),
     );
+    shaftOut.position.x = 0.174 + spread * 0.19;
     gears.forEach((pair, i) =>
       pair.forEach(({ g, wheel, edge, R }, j) => {
-        const selected = p.gear === i + 1;
+        g.visible = !s.pulleys;
+        if (!g.visible) return;
+        const selected =
+          (p.gear === i + 1 && s.shift < 0.16 && !s.box.fault) ||
+          s.box.outgoing === i + 1;
         const ratio = p["ratio" + (i + 1)];
         const radius = 0.174 / (1 + ratio);
         g.position.x = j * (0.174 + spread * 0.19);
-        shaftOut.position.x = 0.174 + spread * 0.19;
         g.scale.x = g.scale.y = (j ? 0.174 - radius : radius) / R;
         g.rotation.z = j ? -s.input / ratio : s.input;
         edge.material = selected ? active : alloy;

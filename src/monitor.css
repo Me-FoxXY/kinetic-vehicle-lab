@@ -181,3 +181,39 @@
   color: #9cb0bc;
   margin-right: 5px;
 }
+
+#scope {
+  margin: 10px 0;
+}
+.scope-pair {
+  display: flex;
+  gap: 5px;
+  margin: 6px 0;
+}
+.scope-pair select {
+  min-width: 0;
+  width: 50%;
+  color: #66e3d4;
+  font-size: 12px;
+}
+.scope-pair select + select {
+  color: #ffc374;
+}
+#scope canvas {
+  width: 100%;
+  background: #081016;
+  cursor: crosshair;
+}
+.scope-events {
+  max-height: 112px;
+  overflow: auto;
+}
+.scope-events button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+  font-size: 11px;
+  color: #ff9eaa;
+  margin-top: 4px;
+}

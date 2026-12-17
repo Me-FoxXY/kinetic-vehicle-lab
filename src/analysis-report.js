@@ -23,9 +23,12 @@ export const titles = {
   tune: "Parameter search",
   scenarios: "Fault scenarios",
   validate: "Calibration",
+  convergence: "Convergence",
   endurance: "Endurance",
 };
 export const notes = {
+  convergence:
+    "Engineering model · Chamber 1 · fixed operating point. Signed differences use the 0.25° solution as a numerical reference. Closed-charge residual = released heat − wall heat − work − blow-by enthalpy − change in internal energy. Grid agreement and energy closure cannot establish experimental accuracy.",
   validate:
     "Full-throttle torque. Factory GX200 readings are estimates from Honda’s June 2022 curve, page 6. The two rated points are fitting targets. CSV studies use alternate speeds for fitting and checking. RMSE uses check speeds only.",
   endurance:
@@ -91,14 +94,19 @@ export function exportStudy(seed, options, result, html) {
   }
   const experiment = Boolean(result.summary);
   const sections =
-    study === "validate"
-      ? [["Full-throttle torque", cols]]
-      : study === "endurance"
-        ? [
-            ["Fluids and heat", cols.slice(0, 10)],
-            ["Durability", [...cols.slice(0, 3), ...cols.slice(10)]],
-          ]
-        : null;
+    study === "convergence"
+      ? [
+          ["Grid sensitivity", [...cols.slice(0, 7), ...cols.slice(-2)]],
+          ["Energy balance", ["step_deg", ...cols.slice(7, -2)]],
+        ]
+      : study === "validate"
+        ? [["Full-throttle torque", cols]]
+        : study === "endurance"
+          ? [
+              ["Fluids and heat", cols.slice(0, 10)],
+              ["Durability", [...cols.slice(0, 3), ...cols.slice(10)]],
+            ]
+          : null;
   return `<!doctype html><html lang="en"><meta charset="utf-8"><title>Kinetic Vehicle Lab · ${titles[study]}</title><style>body{font:14px system-ui;color:#182229;margin:3%}h1{border-bottom:3px solid #ad2f44}table{border-collapse:collapse;width:100%;font-size:12px;font-variant-numeric:tabular-nums}th,td{padding:6px;text-align:right;border-bottom:1px solid #ddd}th{background:#192932;color:white}tr:nth-child(even){background:#eef4f5}tr.best{background:#b7eedb}pre{white-space:pre-wrap}@page{size:landscape;margin:10mm}@media print{table{font-size:8pt}th,td{padding:3px}h2{break-after:avoid}th{color:black}}</style><body>
   KINETIC VEHICLE LAB · ${new Date().toISOString()}<h1>${titles[study]} / ${rows[0].model}</h1><h2>${escapeText(summary)}</h2><p>${notes[study]}</p><p>${caution} Timing is diesel injection or spark advance in degrees BTDC. Pressures are absolute for gas and gauge for oil.</p>
   ${(

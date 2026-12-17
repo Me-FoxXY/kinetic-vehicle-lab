@@ -278,10 +278,16 @@ export function solveCycle(
   thermal = { wall: 390, oil: 363 },
   oilInventory,
   seed = null,
+  grid = null,
 ) {
   const p = normalize(input),
     g = geometry(p),
-    step = p.fidelity === "engineering" ? 0.5 : 2;
+    step =
+      p.fidelity === "engineering"
+        ? [1, 0.25].includes(grid)
+          ? grid
+          : 0.5
+        : 2;
   if (input.cranking) p.rpm = clamp(input.rpm, 120, 6000);
   const period = p.period,
     shaftRadians = (period * Math.PI) / 180;
@@ -610,11 +616,17 @@ export function solveCycle(
   }
   // Close the exhaust/intake boundary with a warm-up pass.
   if (!seed && (variableHeat || g.two))
-    return solveCycle(input, thermal, oilInventory, {
-      temperature: T,
-      transfer,
-      pressure,
-    });
+    return solveCycle(
+      input,
+      thermal,
+      oilInventory,
+      {
+        temperature: T,
+        transfer,
+        pressure,
+      },
+      grid,
+    );
   const meanPistonSpeed = g.rotary ? 0 : (2 * (p.stroke / 1000) * rpm) / 60;
   const oilFactor = clamp(1 + (363 - thermal.oil) * 0.008, 0.7, 1.8);
   const fmep =

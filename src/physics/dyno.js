@@ -78,7 +78,13 @@ export function tableCSV(rows, keys = columns) {
   return [
     keys.join(","),
     ...rows.map((r) =>
-      keys.map((k) => (Number.isFinite(r[k]) ? r[k] : "")).join(","),
+      keys
+        .map((k) => {
+          const v = r[k];
+          if (typeof v === "string") return '"' + v.replaceAll('"', '""') + '"';
+          return Number.isFinite(v) ? v : "";
+        })
+        .join(","),
     ),
   ].join("\n");
 }

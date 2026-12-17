@@ -4,7 +4,7 @@
 
 Use **Dyno** to compare steady points, **Analysis** to run controlled studies and **Monitor** to record an interactive session. A road CSV follows simulated time. A monitor recording follows wall time.
 
-[Dynamometer](#dynamometer) · [Engineering analysis](#engineering-analysis) · [Torque calibration](#torque-calibration) · [Try a calibration file](#try-a-calibration-file) · [Choosing an export](#choosing-an-export) · [Interpreting readings](#interpreting-readings)
+[Dynamometer](#dynamometer) · [Engineering analysis](#engineering-analysis) · [Convergence](#convergence-and-energy-balance) · [Torque calibration](#torque-calibration) · [Try a calibration file](#try-a-calibration-file) · [Choosing an export](#choosing-an-export) · [Interpreting readings](#interpreting-readings)
 
 ## Dynamometer
 
@@ -22,9 +22,26 @@ Open **Analysis** to pause the bench and run a study in a separate worker. The c
 - **Endurance** follows a longer [failure sequence](engine.md#failure-sequences) with time-stamped events and a selectable trace.
 - **Export CSV** saves the results with units in the field names. **Save report** creates a printable offline HTML file containing study inputs, results, assumptions and starting conditions.
 
+## Convergence and energy balance
+
+Select **Analysis → Convergence**. Set RPM and throttle, then **Run study**. The worker copies the bench into governed engineering mode and settles boost. It solves the first chamber at 1°, 0.5° and 0.25° using the same operating point, thermal state and physics. The live bench keeps its original settings.
+
+| Quantity | How to read it |
+| --- | --- |
+| Peak and loop work | Peak absolute pressure and signed integral of pressure against volume over a complete cycle. The trapezoidal integral includes pumping work. |
+| Δ peak and Δ work | Each result minus the 0.25° result. The finest grid is a reference with its own discretization error. |
+| Residual | Heat released minus wall heat, closed-interval work, escaping gas enthalpy and change in internal energy. Units are mJ. |
+| Loop error | Difference between the integral reconstructed from samples and the work accumulated during the solve, in mJ. |
+
+For the initial warm V12 at 1,800 RPM and 70% throttle, the 0.5° grid gives approximately 577.33 J per chamber versus 576.09 J at 0.25°. Peak pressure changes by about 0.078 bar. Differences can vary with temperature, local timing and angular sampling of valve events. They need not decrease monotonically.
+
+Use **Export CSV** for full numerical precision and **Save report** for a printable summary. A small residual checks the implementation of the closed-charge energy equation. It cannot demonstrate agreement with measured pressure. The whole-engine exhaust-energy estimate uses a remainder, so it is excluded from this check.
+
 ## Torque calibration
 
 **Analysis → Calibration** runs a separate warm 196 cc single even when a different engine is on the bench. The reference comes from [Honda’s GX200 power curve, page 6](https://www.honda.co.jp/engines/pdf/GX200.pdf#page=6). The model fits the two rated points. Six approximate chart readings between 2,000 and 3,500 RPM remain outside that fit. With the current coefficients, the root-mean-square torque error at those speeds is about 5.78 N·m before correction and 0.34 N·m after correction. Chart resolution limits precision. These data describe one manufacturer curve and do not validate the other engines or transient conditions.
+
+The summary uses held-out speeds only. RMSE weights large errors more heavily. Mean absolute error (MAE) reports the typical absolute difference. Bias averages fitted minus measured torque. A positive bias means overprediction, in N·m. The printable report includes the summary and the individual fit and check rows.
 
 For your own dynamometer run, select **Current engine · CSV**. Supply a plain comma-separated file up to 64 KB with `rpm,torque_Nm` headers, 4–40 distinct speeds between 600 and 6,000 RPM and positive full-throttle torque readings. Files stay in the browser. Match the engine, temperatures and ambient conditions first. The solver sorts by speed, fits one intake pressure correction between 65% and 125% on alternating rows, then checks the other rows. Apply the result only if check error falls. The comparison shows the effect of that single correction. It cannot identify the origin of the error. Both CSV and printable HTML results are available.
 

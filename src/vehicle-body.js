@@ -1,5 +1,5 @@
 import * as T from "three";
-import { centerline } from "./physics/course.js";
+import { centerline, roadHeight } from "./physics/course.js";
 const vec = (...a) => new T.Vector3(...a);
 export function coachwork(
   body,
@@ -193,6 +193,16 @@ export function coachwork(
   const field = solid(road, new T.PlaneGeometry(700, 700), verge, 0, 0.001, 0);
   field.rotation.x = -Math.PI / 2;
   const strips = [];
+  let lastBase, lastCourse;
+  const wet = new T.MeshStandardMaterial({
+    color: 0x315067,
+    roughness: 0.13,
+    metalness: 0.25,
+  });
+  const puddle = solid(road, new T.PlaneGeometry(10, 48), wet, 0, 0.016, 66);
+  puddle.rotation.x = -Math.PI / 2;
+  puddle.castShadow = false;
+  puddle.receiveShadow = true;
   for (const [left, right, m, h] of [
     [-5, 5, track, 0.015],
     [-4.76, -4.68, white, 0.018],
@@ -201,9 +211,9 @@ export function coachwork(
   ]) {
     const g = new T.BufferGeometry(),
       idx = [],
-      pos = new T.BufferAttribute(new Float32Array(121 * 6), 3);
-    for (let i = 0; i < 120; i++) {
-      if (m === amber && i % 4 > 1) continue;
+      pos = new T.BufferAttribute(new Float32Array(721 * 6), 3);
+    for (let i = 0; i < 720; i++) {
+      if (m === amber && i % 24 >= 12) continue;
       const a = i * 2;
       idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
     }
@@ -213,7 +223,7 @@ export function coachwork(
     o.frustumCulled = false;
     o.castShadow = false;
     o.receiveShadow = true;
-    strips.push({ left, right, pos, h, g });
+    strips.push({ o, left, right, pos, h, g });
   }
   const posts = Array.from({ length: 48 }, (_, i) => {
     const p = group(road);
@@ -251,16 +261,28 @@ export function coachwork(
         }[p.surface],
       );
       track.roughness = p.weather === "dry" ? 0.92 : 0.32;
-      for (const { left, right, pos, h } of strips) {
-        for (let i = 0; i <= 120; i++) {
-          const x = base + (i - 60) * 3,
-            y = centerline(p.course, x) - s.y;
-          pos.setXYZ(2 * i, y + left, h, x - s.x);
-          pos.setXYZ(2 * i + 1, y + right, h, x - s.x);
+      // Cache a local mesh until the vehicle crosses a 12 m tile boundary.
+      // Only the parent transform changes between tiles.
+      const dirty = base !== lastBase || p.course !== lastCourse;
+      lastBase = base;
+      lastCourse = p.course;
+      puddle.visible = p.course === "Proving ground";
+      puddle.position.set(-s.y, 0.016, 66 - s.x);
+      for (const strip of strips) {
+        strip.o.position.set(-s.y, 0, base - s.x);
+        if (!dirty) continue;
+        const { left, right, pos, h } = strip;
+        for (let i = 0; i <= 720; i++) {
+          const dx = (i - 360) * 0.5,
+            x = base + dx;
+          const y = centerline(p.course, x),
+            height = h + roadHeight(p.course, x);
+          pos.setXYZ(2 * i, y + left, height, dx);
+          pos.setXYZ(2 * i + 1, y + right, height, dx);
         }
         pos.needsUpdate = true;
       }
-      strips[0].g.computeVertexNormals();
+      if (dirty) strips[0].g.computeVertexNormals();
       posts.forEach((o, i) => {
         const x = base + (Math.floor(i / 2) - 12) * 12;
         o.position.set(

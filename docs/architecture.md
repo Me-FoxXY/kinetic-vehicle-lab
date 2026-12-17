@@ -41,6 +41,12 @@ node --input-type=module -e "import {EngineRun} from './src/physics/runtime.js';
 - **Dyno** uses that same worker for a steady [sweep](../src/physics/dyno.js). Each `point` updates the plot. The final `done` message contains the complete series.
 - **Analysis** uses an independent [worker](../src/physics/analysis-worker.js). The [panel](../src/analysis-panel.js) supplies `{ seed, options }`. The [study functions](../src/physics/analysis.js) report progress, then the worker returns a result or an error. Switching workspaces cancels a pending study.
 
+## Road rendering
+
+[Course functions](../src/physics/course.js) define the centreline, surface sections and rib heights used by the tyres and [road drawing](../src/vehicle-body.js). The renderer caches strip vertices and normals until the camera vehicle enters another 12 m tile or changes course. Between boundaries it translates the strips and updates the vehicle pose. This avoids rebuilding the road mesh on every snapshot. Physics continues to evaluate individual tyre contact positions at integration steps.
+
+[Transmission logic](../src/physics/transmission.js) supplies clutch, synchronizer and ratio state. CVT pitch radii are solved on snapshot publication. [The drivetrain scene](../src/road-scene.js) consumes those radii and shaft angles. [The oscilloscope](../src/scope.js) reads the same frames as the session recorder. [Validation](../src/physics/validation.js) runs inside the analysis worker and reuses the loop integration helper for the on-screen pressure–volume reading.
+
 ## Finding the implementation
 
 | Area | Source modules |

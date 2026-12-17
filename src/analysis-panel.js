@@ -145,6 +145,34 @@ export function analysisPanel(parent, apply) {
       close();
       $("progress").textContent = "";
       $("csv").disabled = $("report").disabled = false;
+      if (study === "convergence") {
+        const div = $("experiment");
+        div.hidden = false;
+        div.innerHTML = `<div class="an-card convergence">
+          <div class="lab-kicker">GRID REFINEMENT · ENGINEERING</div><h2>${result.summary}</h2>
+          <table><thead><tr><th>Crank step</th>${result.rows.map((r) => `<th>${r.step_deg}°</th>`).join("")}</tr></thead>
+          <tbody>${[
+            ["Samples", "samples"],
+            ["Peak · bar", "peak_bar"],
+            ["Δ peak · bar", "delta_peak_bar"],
+            ["Loop work · J", "work_J"],
+            ["Δ work · J", "delta_work_J"],
+            ["Heat release · J", "release_J"],
+            ["Wall heat · J", "wall_J"],
+            ["Blow-by · J", "blowby_J"],
+            ["Closed work · J", "closed_work_J"],
+            ["Δ internal · J", "delta_U_J"],
+            ["Residual · mJ", "residual_mJ"],
+            ["Loop error · mJ", "work_error_mJ"],
+          ]
+            .map(
+              ([label, key]) =>
+                `<tr><th>${label}</th>${result.rows.map((r) => `<td>${key.endsWith("mJ") ? r[key].toExponential(2) : fmt(r[key], key === "samples" ? 0 : 3)}</td>`).join("")}</tr>`,
+            )
+            .join("")}</tbody></table>
+          <p>${notes.convergence}</p></div>`;
+        return;
+      }
       if (validate || endurance) return displayExperiment(result, apply);
       $("output").hidden = false;
       index = compare

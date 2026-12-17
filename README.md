@@ -32,6 +32,13 @@ On Windows, you can double-click **Start Simulator.cmd** after cloning. It insta
 3. Choose **Burn** on the [combustion timeline](docs/user-guide.md#combustion-timeline) to pause at 50% burn progress. Drag across the 720° cycle to compare injection, spark, combustion and exhaust.
 4. Open **Engineering data**. Compare the crank angles of peak heat release and peak cylinder pressure. Export the cylinder cycle as CSV to inspect the samples.
 
+## Vehicle tests and diagnostics
+
+- Compare [manual, automatic, dual-clutch and continuously variable transmissions](docs/vehicle.md#gearbox-and-clutch). Inspect a shift under load or follow the changing pulley radii in the CVT.
+- Drive the [proving ground](docs/vehicle.md#proving-ground-and-driving-tests) or start a controlled braking or cornering test. Repeat it after changing grip, wheel alignment or anti-roll stiffness.
+- Open the [two-channel oscilloscope](docs/user-guide.md#oscilloscope-and-fault-replay) to trace a fault and replay the corresponding 3D state.
+- Run [Convergence](docs/analysis.md#convergence-and-energy-balance) to compare three crank-angle resolutions and check energy accounting. Use Calibration for measured torque data.
+
 ## Workspaces
 
 | Workspace | What to try |

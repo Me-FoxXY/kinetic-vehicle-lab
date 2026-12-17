@@ -228,6 +228,7 @@ export function navigation() {
     ["Component condition", id("health")],
     ["Sensors", id("sensors")],
     ["Session recorder", id("record")],
+    ["Oscilloscope", id("scope")],
     ["Saved setups", id("profiles")],
   ]);
   const labels = ["All", "Engine", "Systems", "Vehicle", "Analysis", "Monitor"];
@@ -317,6 +318,14 @@ export function navigation() {
     );
     add(
       "Vehicle",
+      "Gearbox",
+      "Manual, automatic, dual clutch and CVT",
+      drawer("road-setup", id("option-transmission")),
+      "DCT transmission synchronizer",
+      "drivetrain",
+    );
+    add(
+      "Vehicle",
       "Powertrain",
       "Combustion, hybrid and electric",
       drawer("road-setup", id("option-propulsion")),
@@ -360,6 +369,7 @@ export function navigation() {
         "analysis",
       );
     for (const [name, key, tags] of [
+      ["Oscilloscope", "scope", "waveforms fault tracing failure replay"],
       ["Sensors & faults", "codes", "diagnostic signals"],
       ["Recording & replay", "record", "session comparison"],
       ["Saved setups", "profiles", "save load profiles"],

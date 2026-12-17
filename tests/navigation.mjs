@@ -181,10 +181,53 @@ try {
   assert.equal(await get("#chart-mode").inputValue(), "heatReleasePerDegree");
   await search("saved setups", "#profiles");
   await search("endurance", '[data-study="endurance"][aria-pressed="true"]');
+  await click("[data-study=convergence]");
+  await get(".convergence table").waitFor();
+  assert.match(await get(".convergence").innerText(), /0.25°/);
+  for (const button of ["csv", "report"]) {
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      click("#an-" + button),
+    ]);
+    assert.match(download.suggestedFilename(), /convergence/);
+    assert.equal(await download.failure(), null);
+  }
   await click("button[data-lab=dyno]");
   await get("#sweep").waitFor();
   await click("button[data-lab=drivetrain]");
   await get("#road-pause").waitFor();
+  await click("#road-setup");
+  await get("#option-transmission").selectOption("CVT");
+  await click("#close-road");
+  await get("#road-details").getByText("CVT ratio").waitFor();
+  await click("#road-setup");
+  await get("#option-transmission").selectOption("DCT");
+  await get("#option-course").selectOption("Proving ground");
+  await click("#close-road");
+  await get("#road-details").getByText("DCT ratio").waitFor();
+  await click("#monitor-open");
+  await click("#record");
+  await page.waitForFunction(
+    () => Number(document.querySelector("#seek-record").max) > 2,
+  );
+  await click("#record");
+  await click("#scope canvas");
+  assert.equal(await get("#live").isEnabled(), true);
+  await click("#live");
+  await click("#monitor-close");
+  await click("button[data-lab=vehicle]");
+  await click("#road-setup");
+  await click("#road-trials summary");
+  await click("#trial-stop");
+  await page.waitForFunction(() =>
+    document.querySelector("#live-road").innerText.includes("done"),
+  );
+  assert.equal(await get("#road-pause").innerText(), "Resume");
+  await click("#road-setup");
+  await click("#trial-turn");
+  await page.waitForFunction(() =>
+    document.querySelector("#live-road").innerText.includes("Corner · done"),
+  );
   assert.deepEqual(errors, []);
   console.log("Navigation, search, focus mode and responsive controls passed.");
 } finally {

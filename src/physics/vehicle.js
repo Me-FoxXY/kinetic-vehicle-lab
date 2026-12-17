@@ -1,4 +1,14 @@
 import {
+  pulleyRadii,
+  gearboxDefaults,
+  gearbox,
+  gearRatio,
+  requestShift,
+  updateGear,
+  outgoingImpulse,
+  clutchHeat,
+} from "./transmission.js";
+import {
   chassis,
   controls,
   wheelSetup,
@@ -15,7 +25,14 @@ import {
   assistShare,
 } from "./traction.js";
 import { copyEngine } from "./dyno.js";
-import { courseState, roadGrade, verge } from "./course.js";
+import {
+  courseState,
+  roadGrade,
+  verge,
+  sector,
+  roadHeight,
+  sampleTrial,
+} from "./course.js";
 const G = 9.80665,
   rad = Math.PI / 180,
   rpmToRad = Math.PI / 30,
@@ -25,7 +42,9 @@ const wrap = (a) => a % (2 * Math.PI);
 export const ratios = [0, 3.6, 2.23, 1.56, 1.19, 0.96, 0.78];
 export const defaultsRoad = {
   ...chassis,
+  ...gearboxDefaults,
   ...electricDefaults,
+  testSpeed: 80,
   course: "Bench",
   view: "Body",
   vectors: false,
@@ -88,6 +107,9 @@ export class Vehicle {
     this.p = { ...defaultsRoad, ...settings };
     const p = this.p;
     if (p.propulsion === "Electric" && p.gear > 0) p.gear = 1;
+    if (settings.transmission === "Manual") p.auto = false;
+    if (!settings.transmission && !p.auto) p.transmission = "Manual";
+    this.box = gearbox(p);
     this.pack = newPack(p);
     this.locked = false;
     this.carriers = [0, 0];
@@ -163,14 +185,27 @@ export class Vehicle {
     return this.p.throttle * (1 - assistShare(this.p, this.pack));
   }
   get ratio() {
-    if (this.p.propulsion === "Electric") return Math.sign(this.p.gear);
-    return this.p.gear === -1 ? -3.28 : (this.p["ratio" + this.p.gear] ?? 0);
+    return gearRatio(this.p, this.box);
   }
   configure(changes) {
-    if (changes.gear !== undefined && changes.gear !== this.p.gear) {
-      this.shift = 0.28;
-      this.engagement = 0;
+    if (
+      this.trial &&
+      !this.trial.complete &&
+      ["gear", "brake", "steer", "throttle", "transmission", "propulsion"].some(
+        (key) => key in changes,
+      )
+    ) {
+      this.trial.complete = this.trial.interrupted = true;
     }
+    if (changes.transmission && changes.transmission !== this.p.transmission) {
+      this.p.transmission = changes.transmission;
+      this.shift = this.engagement = this.box.outgoing = this.box.overlap = 0;
+      this.p.auto = changes.transmission !== "Manual";
+      if (this.p.auto && (this.p.gear < 1 || changes.transmission === "CVT"))
+        this.p.gear = 1;
+    }
+    if (changes.gear !== undefined && changes.gear !== this.p.gear)
+      requestShift(this, changes.gear);
     if (changes.propulsion === "Combustion")
       Object.assign(this.pack, {
         axle: 0,
@@ -208,6 +243,15 @@ export class Vehicle {
       Math.abs(e.config.throttle - this.enginePedal()) > 0.1
     )
       e.configure({ throttle: this.enginePedal() });
+    if (this.trial && !this.trial.complete && seconds > 0.002) {
+      // Stop both solvers near the first crossing instead of finishing a display frame.
+      while (seconds > 1e-9 && !this.trial.complete) {
+        const dt = Math.min(seconds, 0.002);
+        this.advance(dt);
+        seconds -= dt;
+      }
+      return;
+    }
     const start = this.time;
     if (!e.stopped) e.advance(seconds, this);
     seconds -= this.time - start;
@@ -243,23 +287,16 @@ export class Vehicle {
     }
     const electric = p.propulsion !== "Combustion";
     const assistTorque = electric ? stepMotor(this, drivenSpeed, dt) : 0;
-    this.shift = Math.max(0, this.shift - dt);
-    if (p.propulsion !== "Electric" && p.auto && !this.shift && p.gear > 0) {
-      const coupled = (drivenSpeed * this.ratio * p.final) / rpmToRad;
-      const rollingRPM =
-        ((this.u / p.radius) * this.ratio * p.final) / rpmToRad;
-      if (coupled > 5100 && rollingRPM > 3450 && p.gear < 6)
-        this.configure({ gear: p.gear + 1 });
-      else if (coupled < 1750 && rollingRPM < 2000 && p.gear > 1)
-        this.configure({ gear: p.gear - 1 });
-    }
+    updateGear(this, dt, drivenSpeed);
+    const box = this.box;
     const ratio = this.ratio * p.final,
       omega = rpm * rpmToRad,
       inputSpeed = drivenSpeed * ratio;
     const assist = p.assist || p.auto;
     const target =
       !ratio ||
-      this.shift > 0.16 ||
+      (this.shift >= 0.16 && !box.outgoing) ||
+      box.fault ||
       this.engine.stopped ||
       this.engine.starter ||
       (assist &&
@@ -270,7 +307,25 @@ export class Vehicle {
           ? clamp((rpm - 760) / 800, 0, 1)
           : p.clutch / 100;
     this.engagement += clamp(target - this.engagement, -dt * 14, dt * 5);
-    if (!ratio || this.engine.stopped) this.engagement = 0;
+    if (!ratio || this.engine.stopped || box.fault) this.engagement = 0;
+    const capacityLimit =
+      this.engagement *
+      p.capacity *
+      this.traction *
+      box.fade *
+      (1 - p.clutchWear / 100);
+    const oldDrive = box.outgoing
+      ? outgoingImpulse(
+          this,
+          dt,
+          omega + (torque * dt) / inertia,
+          drivenSpeed,
+          reflected,
+          inertia,
+          capacityLimit,
+        )
+      : 0;
+    torque -= box.secondary;
     this.steering += clamp(p.steer - this.steering, -dt * 85, dt * 85);
     const angles = ackermann(this.steering, p.wheelbase, p.track);
     const speed = Math.hypot(this.u, this.v);
@@ -323,20 +378,33 @@ export class Vehicle {
       // Body axes forward and left. Pitch and roll are positive nose-up and left-up.
       const x = (front ? 1 - p.front / 100 : -p.front / 100) * p.wheelbase;
       const y = ((i % 2 === 0 ? 1 : -1) * p.track) / 2;
-      const road = roadProfile(
-        this.distance - this.bumpAt - (front ? 0 : p.wheelbase),
-      );
+      const station = this.x + x * Math.cos(this.yaw) - y * Math.sin(this.yaw);
+      const road =
+        roadHeight(p.course, station) +
+        roadProfile(this.distance - this.bumpAt - (front ? 0 : p.wheelbase));
       const travel = road - this.z - x * this.pitch - y * this.roll;
       const travelRate =
         (road - w.road) / dt - this.dz - x * this.dpitch - y * this.droll;
       w.road = road;
       w.compression = travel;
+      // Opposite bar reactions cancel in heave. Use simultaneous left/right travel.
+      const oppositeRoad = roadHeight(
+        p.course,
+        station + 2 * y * Math.sin(this.yaw),
+      );
+      w.barForce =
+        1000 *
+        (front ? p.frontBar : p.rearBar) *
+        (roadHeight(p.course, station) - oppositeRoad - 2 * y * this.roll);
       const preload = (weight * (front ? p.front : 100 - p.front)) / 200;
       const stop =
         Math.sign(travel) * Math.max(0, Math.abs(travel) - 0.09) * 140000;
       w.load = Math.max(
         0,
-        preload + 1000 * (p.spring * travel + p.damping * travelRate) + stop,
+        preload +
+          1000 * (p.spring * travel + p.damping * travelRate) +
+          stop +
+          w.barForce,
       );
       fz += w.load;
       mp += x * w.load;
@@ -351,7 +419,13 @@ export class Vehicle {
         this.x + x * Math.cos(this.yaw) - y * Math.sin(this.yaw),
         this.y + x * Math.sin(this.yaw) + y * Math.cos(this.yaw),
       );
-      w.mu = grip(p, w, speed) * (w.offRoad ? 0.45 : 1);
+      w.wet = sector(p.course, station) === "Wet strip";
+      w.mu =
+        grip(
+          w.wet && p.weather === "dry" ? { ...p, weather: "rain" } : p,
+          w,
+          speed,
+        ) * (w.offRoad ? 0.45 : 1);
       const c = Math.cos(w.steer),
         s = Math.sin(w.steer);
       const vx = u * c + v * s,
@@ -387,9 +461,15 @@ export class Vehicle {
       if (braking) this.brakeForce -= X * Math.sign(this.u);
       // Free wheel prediction. Opposing brake and rolling moments cannot reverse the wheel.
       const mate = ws[i ^ 1];
+      const diffLimit =
+        p.lsd + (Math.abs(this.wheelTorque * w.share) * p.diffRamp) / 100;
       const coupling =
         w.share > 0
-          ? clamp(((mate.omega - w.omega) * wheelI) / (2 * dt), -p.lsd, p.lsd)
+          ? clamp(
+              ((mate.omega - w.omega) * wheelI) / (2 * dt),
+              -diffLimit,
+              diffLimit,
+            )
           : 0;
       w.biasTorque = coupling;
       const free = w.omega + ((coupling - w.fx * w.radius) * dt) / wheelI;
@@ -399,7 +479,7 @@ export class Vehicle {
           (electric ? this.pack.regenNm * w.share : 0),
       );
       // Add electric impulse before solving clutch closure, exactly once.
-      w.free = free + (assistTorque * w.share * dt) / wheelI;
+      w.free = free + ((assistTorque + oldDrive) * w.share * dt) / wheelI;
       w.capacity = capacity;
       w.resistance = ((capacity + w.load * p.rolling * p.radius) * dt) / wheelI;
       w.predicted = afterBrake(w, 0, dt);
@@ -413,7 +493,7 @@ export class Vehicle {
       mismatch * drivenFree * ratio >= 0 ? efficiency : 1 / efficiency;
     const required =
       mismatch / (dt * (1 / inertia + eta * ratio * ratio * reflected));
-    const limit = this.engagement * p.capacity * this.traction;
+    const limit = capacityLimit * (1 - box.overlap);
     this.transfer = clamp(required, -limit, limit);
     // The closed-form solution assumes no wheel crosses the static braking
     // threshold. Solve the monotone residual only when that constraint binds.
@@ -439,11 +519,12 @@ export class Vehicle {
       }
     }
     const mechanical = this.transfer * ratio * eta;
-    this.wheelTorque = mechanical + assistTorque;
+    this.wheelTorque = mechanical + assistTorque + oldDrive;
     for (let i = 0; i < 4; i++) {
       const w = ws[i],
         drive = w.share * mechanical;
-      w.driveTorque = drive + w.biasTorque + assistTorque * w.share;
+      w.driveTorque =
+        drive + w.biasTorque + (assistTorque + oldDrive) * w.share;
       w.omega = afterBrake(w, drive, dt);
       w.brakeTorque = clamp(
         (w.free * wheelI) / dt + drive,
@@ -453,12 +534,24 @@ export class Vehicle {
     }
     for (const w of ws) thermalWheel(p, w, w.vx, w.vy, dt, speed);
     this.slipRPM = residual(this.transfer) / rpmToRad;
-    this.heat += Math.abs(this.transfer * this.slipRPM * rpmToRad) * dt;
+
     const out = ws.reduce((v, w) => v + w.share * w.omega, 0);
+    const oldRatio = gearRatio(p, box, box.outgoing) * p.final;
+    const oldSlip =
+      omega + ((torque - this.transfer) * dt) / inertia - oldRatio * out;
+    clutchHeat(
+      this,
+      Math.abs(this.transfer * this.slipRPM * rpmToRad) +
+        Math.abs(box.secondary * oldSlip),
+      dt,
+    );
     this.outputRPM = (out * p.final) / rpmToRad;
-    this.loss = Math.abs((this.transfer * ratio - mechanical) * out);
+    this.loss =
+      Math.abs((this.transfer * ratio - mechanical) * out) +
+      Math.abs((box.secondary * oldRatio - oldDrive) * out);
     this.shaft = wrap(this.shaft + out * p.final * dt);
-    this.input += (ratio ? out * ratio : omega) * dt;
+    this.input +=
+      (this.shift >= 0.16 ? box.syncSpeed : ratio ? out * ratio : omega) * dt;
     this.crank = wrap(this.crank + omega * dt);
     for (let axle = 0; axle < 2; axle++)
       this.carriers[axle] = wrap(
@@ -493,6 +586,8 @@ export class Vehicle {
       this.elapsed100 += dt;
       if (this.u >= 100 / 3.6) this.zero100 = this.elapsed100;
     }
+    sampleTrial(this);
+    this.transfer += box.secondary;
     return this.transfer;
   }
   snapshot() {
@@ -501,6 +596,8 @@ export class Vehicle {
     return {
       ...data,
       courseState: courseState(this),
+      pulleys:
+        this.p.transmission === "CVT" && !ev ? pulleyRadii(this.box.cvt) : null,
       ratio: this.ratio,
       rpm: engine.rpm,
       combinedKW:
@@ -519,21 +616,22 @@ export class Vehicle {
               : this.p.gear
                 ? "Electric drive"
                 : "Neutral"
-          : engine.stopped
-            ? engine.reason
-            : engine.starter
-              ? "Cranking"
-              : engine.limiter
-                ? "Fuel cut"
-                : this.shift
-                  ? "Shifting"
-                  : !this.p.gear
-                    ? "Neutral"
-                    : this.engagement < 0.01
-                      ? "Clutch open"
-                      : Math.abs(this.slipRPM) > 1
-                        ? "Slipping"
-                        : "Coupled",
+          : this.box.fault ||
+            (engine.stopped
+              ? engine.reason
+              : engine.starter
+                ? "Cranking"
+                : engine.limiter
+                  ? "Fuel cut"
+                  : this.shift
+                    ? "Shifting"
+                    : !this.p.gear
+                      ? "Neutral"
+                      : this.engagement < 0.01
+                        ? "Clutch open"
+                        : Math.abs(this.slipRPM) > 1
+                          ? "Slipping"
+                          : "Coupled"),
       speed: Math.hypot(this.u, this.v) * 3.6,
       damage: engine.damage,
     };

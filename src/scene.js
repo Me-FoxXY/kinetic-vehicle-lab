@@ -2170,7 +2170,12 @@ export function createScene(container, onSelect = () => {}) {
         pose();
         return;
       }
-      const nextView = mode === "drivetrain" ? "Drivetrain" : s.p.view;
+      const nextView =
+        mode === "drivetrain"
+          ? s.pulleys
+            ? "Variator"
+            : "Drivetrain"
+          : s.p.view;
       const changed = roadMode !== mode || roadView !== nextView;
       roadView = nextView;
       roadMode = mode;
@@ -2224,6 +2229,10 @@ export function createScene(container, onSelect = () => {}) {
         orbit.maxDistance = 100;
         orbit.target.set(0, detail ? 2.05 : 1.1, detail ? 1 : 0);
         const offset = detail ? V(16.5, 11, -10) : V(31, 24, 35);
+        if (roadView === "Variator") {
+          orbit.target.set(0.55, 2.73, 2.01);
+          offset.set(2.2, 4.6, -5.4);
+        }
         camera.position
           .copy(orbit.target)
           .addScaledVector(offset, Math.max(1, 1.45 / camera.aspect));

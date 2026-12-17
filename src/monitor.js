@@ -1,4 +1,5 @@
 import "./monitor.css";
+import { scopeFrame, scopePanel, faultList } from "./scope.js";
 import { engineAudio } from "./engine-sound.js";
 const $ = (id) => document.getElementById(id);
 const f = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d) : "—");
@@ -79,6 +80,7 @@ export function monitorPanel(labs, send, engineFrame, loadEngine) {
  <div id="tyre-state"></div>
  <div class="lab-kicker">SESSION RECORDER</div>
  <div class="lab-row tape"><button id="record">Record</button><button id="replay">Replay</button><button id="live">Live</button></div>
+ <section id="scope"></section>
  <input type="range" id="seek-record" aria-label="Recording frame" min="0" max="0" value="0">
  <div id="tape-state"></div><div class="road-rows" id="comparison"></div>
  <section id="profiles"><div class="lab-kicker">SAVED SETUPS</div>
@@ -93,6 +95,7 @@ export function monitorPanel(labs, send, engineFrame, loadEngine) {
   let deadline,
     latest,
     previous = [],
+    recent = [],
     frames = [],
     recording = false,
     playing = false,
@@ -102,7 +105,22 @@ export function monitorPanel(labs, send, engineFrame, loadEngine) {
     last = -Infinity,
     refresh = -Infinity,
     clock = 0;
+  const scope = scopePanel($("scope"), (i) => {
+    playing = false;
+    seek(i);
+  });
   function buttons() {
+    if (!panel.hidden) {
+      if (!frames.length && !recording)
+        scope(recent, recent.length - 1, true, road, true);
+      else
+        scope(
+          frames,
+          Math.min(frames.length - 1, Number($("seek-record").value)),
+          recording,
+          road,
+        );
+    }
     $("record").textContent = recording ? "Stop" : "Record";
     $("record").disabled = review;
     $("replay").disabled = !frames.length || recording;
@@ -121,8 +139,9 @@ export function monitorPanel(labs, send, engineFrame, loadEngine) {
       t = s.systems;
     $("monitor-mode").textContent =
       `${s.config.model} · ${s.config.induction.toUpperCase()} · ${f(s.rpm, 0)} RPM`;
-    $("codes").innerHTML = s.codes.length
-      ? s.codes.map((c) => `<div>${c.code} · ${c.label}</div>`).join("")
+    const faults = faultList(a);
+    $("codes").innerHTML = faults.length
+      ? faults.map((c) => `<div>${c.code} · ${c.label}</div>`).join("")
       : "<span>No active fault codes</span>";
     const c = s.condition;
     const stats = [
@@ -287,6 +306,7 @@ export function monitorPanel(labs, send, engineFrame, loadEngine) {
     audio(null, false);
     frames = [];
     previous = [];
+    recent = [];
     latest = null;
     buttons();
     compare();
@@ -296,12 +316,15 @@ export function monitorPanel(labs, send, engineFrame, loadEngine) {
     panel.hidden = !on;
     $("monitor-open").setAttribute("aria-expanded", on);
     if (!on) {
+      recent = [];
       live();
       return;
     }
     if (!$("settings-panel").hidden) $("settings-close").click();
     $("road-drawer").hidden = true;
     $("profiles").hidden = !labs.engine();
+    if (!frames.length && !recording && latest)
+      recent = [scopeFrame(latest, performance.now())];
     read(review ? frames[+$("seek-record").value]?.s : latest);
     buttons();
   }
@@ -316,6 +339,7 @@ export function monitorPanel(labs, send, engineFrame, loadEngine) {
     }
     if (frames.length) previous = frames;
     frames = [];
+    recent = [];
     last = -Infinity;
     start = performance.now();
     recording = true;
@@ -423,13 +447,32 @@ export function monitorPanel(labs, send, engineFrame, loadEngine) {
       road = isRoad;
       const now = performance.now();
       audio(road ? s.engine : s, road ? s.playing : s.running);
-      if (recording && now - last >= 98) {
-        frames.push({ s, at: now - start });
+      if (
+        !panel.hidden &&
+        !recording &&
+        !frames.length &&
+        now - (recent.at(-1)?.at ?? -Infinity) >= 98
+      ) {
+        recent.push(scopeFrame(s, now, recent.at(-1)));
+        if (recent.length > 100) recent.shift();
+        scope(recent, recent.length - 1, true, road, true);
+      }
+      const sample = recording && scopeFrame(s, now - start, frames.at(-1));
+      if (sample && (now - last >= 98 || sample.events.length)) {
+        frames.push(sample);
         last = now;
         $("seek-record").max = frames.length - 1;
         $("seek-record").value = frames.length - 1;
         buttons();
-        if (now - start >= 30000 || frames.length >= 300) stop();
+        if (
+          now - start >= 30000 ||
+          frames.length >= 300 ||
+          (sample.events.length &&
+            (s.box?.fault ||
+              sample.active.includes("SIM15") ||
+              sample.active.includes("SIM09")))
+        )
+          stop();
       }
       if (now - refresh > 125 || !(road ? s.playing : s.running)) {
         read(s);

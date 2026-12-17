@@ -1,4 +1,5 @@
 import "./labs.css";
+import { centerline, sector } from "./physics/course.js";
 import { sequence, corners, gauges } from "./physics/brake-service.js";
 import { analysisPanel } from "./analysis-panel.js";
 import { dynoPanel, download } from "./dyno-panel.js";
@@ -11,7 +12,8 @@ const row = (label, v, unit = "") =>
 const choices = {
   view: ["Chassis", "Body", "Exploded", "Cutaway", "Chase", "Cockpit"],
   propulsion: ["Combustion", "Hybrid", "Electric"],
-  course: ["Bench", "Straight", "Bends"],
+  course: ["Bench", "Straight", "Bends", "Proving ground"],
+  transmission: ["Automatic", "Manual", "DCT", "CVT"],
   drive: ["RWD", "FWD", "AWD"],
   suspension: ["wishbone", "strut"],
   surface: ["asphalt", "concrete", "gravel", "snow", "ice"],
@@ -35,6 +37,9 @@ const groups = [
     [
       ["camber", "Static camber", -5, 4, 0.1, "°"],
       ["caster", "Caster", 0, 12, 0.5, "°"],
+      ["frontBar", "Front anti-roll rate", 0, 55, 1, "kN/m"],
+      ["rearBar", "Rear anti-roll rate", 0, 55, 1, "kN/m"],
+      ["bumpToe", "Bump toe per 50 mm", -1, 1, 0.05, "°"],
       ["toe", "Toe per wheel", -1, 1, 0.05, "°"],
     ],
   ],
@@ -43,6 +48,8 @@ const groups = [
     [
       ["pressure", "Cold gauge pressure", 150, 320, 5, "kPa"],
       ["air", "Ambient temperature", -15, 45, 1, "°C"],
+      ["diffRamp", "Torque-sensitive locking", 0, 70, 1, "%"],
+      ["loadSensitivity", "Tyre load sensitivity", 0, 25, 1, "%"],
       ["lsd", "LSD transfer limit", 0, 400, 5, "N·m"],
       ["frontSplit", "AWD front share", 15, 85, 5, "%"],
     ],
@@ -52,6 +59,10 @@ const groups = [
     [
       ["final", "Final drive", 2, 5, 0.01, ""],
       ["efficiency", "Gear efficiency", 75, 100, 1, "%"],
+      ["cvtTarget", "CVT full-load target", 2500, 5500, 100, "RPM"],
+      ["syncTorque", "Synchronizer torque", 0, 100, 1, "N·m"],
+      ["clutchWear", "Clutch capacity loss", 0, 100, 1, "%"],
+      ["clutchCooling", "Clutch cooling", 0, 200, 5, "%"],
       ["capacity", "Clutch capacity", 100, 1000, 10, "N·m"],
     ],
   ],
@@ -140,7 +151,7 @@ export function setupLabs(
  <section id="road" hidden>
  <aside class="road-left glass">
  <div class="lab-kicker" id="road-title"></div>
- <div class="drive-view"><select id="driving-camera" aria-label="Driving camera"><option>Chassis</option><option>Body</option><option>Exploded</option><option>Cutaway</option><option>Chase</option><option>Cockpit</option></select><select id="course-select" aria-label="Test course"><option>Bench</option><option>Straight</option><option>Bends</option></select></div>
+ <div class="drive-view"><select id="driving-camera" aria-label="Driving camera"><option>Chassis</option><option>Body</option><option>Exploded</option><option>Cutaway</option><option>Chase</option><option>Cockpit</option></select><select id="course-select" aria-label="Test course"><option>Bench</option><option>Straight</option><option>Bends</option><option value="Proving ground">Test track</option></select></div>
  <div class="road-speed"><strong id="velocity">0.0</strong> km/h <b id="gear-badge">1</b></div>
  <div class="rpm-track"><i id="road-needle"></i></div>
  <div id="road-state" role="status"></div>
@@ -171,9 +182,13 @@ export function setupLabs(
  <div class="model-select">${Object.entries(choices)
    .map(
      ([k, opts], i) =>
-       `<label>${["View", "Powertrain", "Test road", "Drive", "Front suspension", "Surface", "Weather"][i]}<select id="option-${k}">${opts.map((v) => `<option value="${v}">${v === "strut" ? "MacPherson" : v === "wishbone" ? "Double wishbone" : v}</option>`).join("")}</select></label>`,
+       `<label>${["View", "Powertrain", "Test road", "Gearbox", "Drive", "Front suspension", "Surface", "Weather"][i]}<select id="option-${k}">${opts.map((v) => `<option value="${v}">${v === "strut" ? "MacPherson" : v === "wishbone" ? "Double wishbone" : v}</option>`).join("")}</select></label>`,
    )
    .join("")}</div>
+ <details class="settings-group" id="road-trials"><summary>Driving tests</summary>
+ ${slider(["testSpeed", "Entry speed", 30, 120, 5, "km/h"])}
+ <p class="hint">Start a fresh run in neutral. Braking applies 85% pedal. Cornering holds 3° left for 4 s on the open bench. Results pause automatically.</p>
+ <div class="lab-row"><button id="trial-stop">Braking run</button><button id="trial-turn">Cornering run</button></div></details>
  <details class="settings-group" id="brake-bay"><summary>Workshop · brakes</summary>
  <p class="hint">Stop on the bench. Opening this bay shows the chassis. Remove the wheel, caliper, pads and disc in order. Install in reverse.</p>
  <div class="model-select"><label>Corner<select id="bay-wheel">${corners.map((c, i) => `<option value="${i}">${c}</option>`).join("")}</select></label>
@@ -295,6 +310,11 @@ export function setupLabs(
   function sync() {
     $("driving-camera").value = settings.view;
     $("course-select").value = settings.course;
+    $("road-testSpeed").value = settings.testSpeed;
+    $("val-testSpeed").textContent = settings.testSpeed + " km/h";
+    $("option-transmission").disabled = settings.propulsion === "Electric";
+    $("road-cvtTarget").disabled = settings.transmission !== "CVT";
+    $("road-syncTorque").disabled = settings.transmission === "CVT";
 
     for (const k of Object.keys(choices)) $("option-" + k).value = settings[k];
     for (const k of ["abs", "tc", "esc", "vectors"])
@@ -306,7 +326,8 @@ export function setupLabs(
     }
     const ev = settings.propulsion === "Electric";
     for (const o of $("gear").options) {
-      if (+o.value > 1) o.hidden = o.disabled = ev;
+      if (+o.value > 1)
+        o.hidden = o.disabled = ev || settings.transmission === "CVT";
       if (o.value === "1") o.textContent = ev ? "D" : "1";
     }
     $("gear").value = settings.auto ? "auto" : settings.gear;
@@ -324,18 +345,42 @@ export function setupLabs(
     )
       values.course = "Straight";
     if (values.propulsion === "Electric" && settings.gear > 0) values.gear = 1;
+    if (values.transmission) {
+      values.auto = values.transmission !== "Manual";
+      values.gear = values.auto ? 1 : Math.max(1, car?.p.gear || 1);
+      values.assist = true;
+    }
     Object.assign(settings, values);
     sync();
     post("drive", values);
   }
-  function reset() {
+  function reset(trial = null) {
     Object.assign(settings, { throttle: 0, brake: 0, steer: 0 });
     sync();
     trail = [];
     car = null;
     initialized = true;
-    post("resetRoad", { seed: getEngine(), settings });
+    post("resetRoad", { seed: getEngine(), settings, trial });
   }
+  $("road-testSpeed").oninput = (e) =>
+    apply({ testSpeed: Number(e.target.value) });
+  function startTrial(type) {
+    if (car?.locked) return;
+    const corner = type === "Corner";
+    settings = {
+      ...settings,
+      gear: 0,
+      auto: false,
+      course: corner ? "Bench" : settings.course,
+    };
+    reset(type);
+    settings.brake = corner ? 0 : 85;
+    settings.steer = corner ? 3 : 0;
+    sync();
+    $("road-drawer").hidden = true;
+  }
+  $("trial-stop").onclick = () => startTrial("Brake");
+  $("trial-turn").onclick = () => startTrial("Corner");
   function show(next) {
     if (mode === next) return;
     if (held.size) {
@@ -393,7 +438,14 @@ export function setupLabs(
   $("gear").onchange = (e) =>
     apply(
       e.target.value === "auto"
-        ? { auto: true, assist: true }
+        ? {
+            auto: true,
+            assist: true,
+            ...(settings.transmission === "Manual"
+              ? { transmission: "Automatic" }
+              : {}),
+            gear: Math.max(1, car?.p.gear || 1),
+          }
         : { gear: Number(e.target.value), auto: false },
     );
   $("assist").onchange = (e) => apply({ assist: e.target.checked });
@@ -406,7 +458,7 @@ export function setupLabs(
     settings = { ...defaultsRoad };
     reset();
   };
-  $("road-reset").onclick = reset;
+  $("road-reset").onclick = () => reset();
   $("road-pause").onclick = () => post("pause");
   $("road-speed").onchange = (e) => post("scale", Number(e.target.value));
   $("go").onclick = () => {
@@ -414,6 +466,9 @@ export function setupLabs(
       apply({ brake: 0, throttle: 0 });
       post("restart");
       return;
+    }
+    if (car?.trial && !settings.gear) {
+      apply({ gear: 1, auto: settings.transmission !== "Manual", steer: 0 });
     }
     apply({ brake: 0, throttle: 70 });
     if (car && !car.playing) post("pause");
@@ -437,18 +492,45 @@ export function setupLabs(
     )
       trail.push({ x: s.x, y: s.y });
     if (trail.length > 500) trail.shift();
-    const xx = trail.map((v) => v.x),
-      yy = trail.map((v) => v.y),
+    const route = s.p.course !== "Bench";
+    const ahead = route
+      ? Array.from({ length: 61 }, (_, i) => {
+          const x = s.x - 15 + i;
+          return { x, y: centerline(s.p.course, x) };
+        })
+      : [];
+    const plot = [...trail, ...ahead];
+    const xx = plot.map((v) => v.x),
+      yy = plot.map((v) => v.y),
       l = Math.min(...xx),
       r = Math.max(...xx),
       b = Math.min(...yy),
       t = Math.max(...yy);
-    const scale = Math.min(390 / Math.max(10, r - l), 145 / Math.max(4, t - b));
+    const scale = Math.min(
+      390 / Math.max(10, r - l),
+      145 / Math.max(route ? 12 : 4, t - b + (route ? 10 : 0)),
+    );
     const point = (a) => [
       210 + (a.x - (l + r) / 2) * scale,
       86 - (a.y - (b + t) / 2) * scale,
     ];
     ctx.clearRect(0, 0, c.width, c.height);
+    ctx.beginPath();
+    for (let i = 1; i < ahead.length; i++) {
+      const a = ahead[i],
+        zone = sector(s.p.course, a.x);
+      ctx.beginPath();
+      ctx.moveTo(...point(ahead[i - 1]));
+      ctx.lineTo(...point(a));
+      ctx.lineWidth = 10 * scale;
+      ctx.strokeStyle =
+        zone === "Wet strip"
+          ? "#225475"
+          : zone === "Ripples"
+            ? "#634f31"
+            : "#35404a";
+      ctx.stroke();
+    }
     ctx.beginPath();
     for (const a of trail) ctx.lineTo(...point(a));
     ctx.lineWidth = 3;
@@ -478,7 +560,8 @@ export function setupLabs(
       .join("");
     for (const id of ["road-pause", "hard-stop", "bump"])
       $(id).disabled = s.locked;
-    const gear = p.gear === -1 ? "R" : !p.gear ? "N" : ev ? "D" : p.gear;
+    const gear =
+      p.gear === -1 ? "R" : !p.gear ? "N" : ev || s.pulleys ? "D" : p.gear;
     $("dash").hidden = drive || !["Chase", "Cockpit"].includes(p.view);
     $("dash").innerHTML =
       "<strong>" +
@@ -512,7 +595,27 @@ export function setupLabs(
     }
     $("val-clutch").textContent = f(s.engagement * 100, 0) + " %";
     if (p.auto || p.assist) $("road-clutch").value = s.engagement * 100;
+    $("trial-stop").disabled = $("trial-turn").disabled = s.locked;
+    const t = s.trial;
     $("live-road").innerHTML =
+      (t
+        ? row(
+            t.type +
+              (t.interrupted
+                ? " · cancelled"
+                : t.timeout
+                  ? " · timeout"
+                  : t.complete
+                    ? " · done"
+                    : " · running"),
+            f(t.distance) + " m / " + f(t.elapsed, 2),
+            "s",
+          ) + row("Peak", f(t.peakG, 2) + " g / " + f(t.peakRoll, 2), "° roll")
+        : "") +
+      (p.course === "Proving ground"
+        ? row("Section", s.courseState.sector)
+        : "") +
+      row("Body roll", f((s.roll * 180) / Math.PI, 2), "°") +
       (ev
         ? ""
         : row("Engine torque", f(s.torque, 0), "N·m") +
@@ -562,7 +665,18 @@ export function setupLabs(
           row("Discharged", f(pack.usedWh, 2), "Wh") +
           row("Drive losses", f(pack.heatWh, 2), "Wh")
         : drive
-          ? row("Gear ratio", f(s.ratio, 2)) +
+          ? row(p.transmission + " ratio", f(s.ratio, 2)) +
+            row("Clutch temp", f(s.box.temperature), "°C") +
+            (s.pulleys
+              ? row(
+                  "Pulley radii",
+                  s.pulleys.map((r) => f(r * 1000, 1)).join(" / "),
+                  "mm",
+                )
+              : row("Synchronizer", f(s.box.syncError, 0), "RPM")) +
+            (p.transmission === "DCT"
+              ? row("Outgoing clutch", f(s.box.secondary, 0), "N·m")
+              : "") +
             row("Final drive", f(p.final, 2)) +
             row("Clutch", f(s.transfer, 0), "N·m") +
             row("Slip", f(s.slipRPM, 0), "RPM") +

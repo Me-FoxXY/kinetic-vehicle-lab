@@ -24,7 +24,7 @@
 
 ## Phase index
 
-The guides group the original 35 development phases by topic. Use this table to find a phase by number.
+The guides group the first 40 development phases by topic. Use this table to find a phase by number.
 
 | Phase | Topic |
 | --- | --- |
@@ -63,3 +63,8 @@ The guides group the original 35 development phases by topic. Use this table to 
 | 33 | [Combustion regions](engine.md#combustion-regions) |
 | 34 | [Fluids and heat](engine.md#fluids-and-heat) |
 | 35 | [Loaded geometry and valve dynamics](engine.md#loaded-geometry-and-valve-dynamics) |
+| 36 | [Gearbox and clutch](vehicle.md#gearbox-and-clutch) |
+| 37 | [Tyre load and roll control](vehicle.md#tyre-load-and-roll-control) |
+| 38 | [Proving ground and driving tests](vehicle.md#proving-ground-and-driving-tests) |
+| 39 | [Oscilloscope and fault replay](user-guide.md#oscilloscope-and-fault-replay) |
+| 40 | [Convergence and energy balance](analysis.md#convergence-and-energy-balance) and [rendering optimization](architecture.md#road-rendering) |

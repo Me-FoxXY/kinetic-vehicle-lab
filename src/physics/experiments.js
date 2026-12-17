@@ -115,13 +115,18 @@ export function validateCurve(seed, o, progress = () => {}) {
     row.error_Nm = row.fitted_Nm - row.measured_Nm;
     row.charge_pct = scale;
   }
+  const mae =
+    check.reduce((sum, r) => sum + Math.abs(r.error_Nm), 0) / check.length;
+  const bias = check.reduce((sum, r) => sum + r.error_Nm, 0) / check.length;
   const before = rmse(check, "before_Nm"),
     after = rmse(check, "fitted_Nm");
-  const summary = `${custom ? model : "GX200"} · ${check.length} check speeds · RMSE ${before.toFixed(2)} → ${after.toFixed(2)} N·m`;
+  const summary = `${custom ? model : "GX200"} · ${check.length} check speeds · RMSE ${before.toFixed(2)} → ${after.toFixed(2)} N·m · MAE ${mae.toFixed(2)} · Bias ${bias.toFixed(2)} N·m`;
   return {
     rows,
     before,
     after,
+    mae,
+    bias,
     custom,
     scale,
     summary,

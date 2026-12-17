@@ -13,6 +13,11 @@ export const chassis = {
   suspension: "wishbone",
   surface: "asphalt",
   weather: "dry",
+  frontBar: 12,
+  rearBar: 8,
+  bumpToe: 0,
+  loadSensitivity: 10,
+  diffRamp: 0,
   camber: 0,
   caster: 5,
   toe: 0,
@@ -43,7 +48,7 @@ export function wheelSetup(p, i, travel, steer, roll) {
       gain -
       side * roll +
       side * Math.sin(steer) * Math.sin(p.caster * rad),
-    steer: steer - side * p.toe * rad,
+    steer: steer - side * (p.toe + (p.bumpToe * z) / 0.05) * rad,
     offset: lower,
   };
 }
@@ -55,6 +60,12 @@ export function grip(p, w, speed) {
     1.08,
   );
   return (
+    // Sub-linear cornering capacity as load rises, normalized at 4 kN.
+    clamp(
+      ((w.load ?? 4000) / 4000 || 1) ** (-p.loadSensitivity / 100),
+      0.72,
+      1.25,
+    ) *
     p.grip *
     surfaceGrip[p.surface] *
     rain *
