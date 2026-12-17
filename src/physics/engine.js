@@ -1,3 +1,4 @@
+import { actualLift, follower } from "./mechanics.js";
 import { frontGeometry } from "./flame-front.js";
 import {
   zones,
@@ -14,6 +15,7 @@ export { valveLift };
 import {
   prepareCombustion,
   reactionProgress,
+  reactionRate,
   progressAt,
   rateAt,
   applyKnock,
@@ -25,6 +27,14 @@ import { sampleFuelSpray, sampleGasTracers } from "./process-visuals.js";
 export const TAU = Math.PI * 2;
 export const defaults = Object.freeze({
   ...equipment,
+  springRate: 32,
+  seatForce: 140,
+  springDamping: 9,
+  valveMass: 85,
+  shellShare: 16,
+  nozzleScale: 100,
+  fanSpeed: 100,
+  oilAir: 0,
   pistonOffset: 0,
   delivery: "port",
   pulses: 1,
@@ -99,6 +109,14 @@ export function normalize(input = {}) {
     p.induction = "natural";
   const limits = {
     ...equipmentLimits,
+    springRate: [18, 60],
+    seatForce: [70, 250],
+    springDamping: [2, 35],
+    valveMass: [45, 125],
+    shellShare: [0, 35],
+    nozzleScale: [60, 180],
+    fanSpeed: [0, 150],
+    oilAir: [0, 50],
     pistonOffset: [-50, 200],
     pulses: [1, 3],
     rail: [30, 1800],
@@ -282,7 +300,7 @@ export function solveCycle(
   // Single-cylinder charge correction fitted at two full-load reference speeds.
   const breathing =
     p.model === "S1" && p.fit
-      ? 0.751017 - 0.017364 * clamp((rpm - 2500) / 1100, 0, 1)
+      ? 0.75354675 - 0.0140402 * clamp((rpm - 2500) / 1100, 0, 1)
       : 1;
   const manifold =
     (p.chargeScale / 100) *
@@ -296,9 +314,12 @@ export function solveCycle(
             0.105 + (p.idleAir ?? 0) + 0.875 * (p.throttle / 100) ** 0.65,
           )
         : 0.24 + 0.74 * (p.throttle / 100) ** 0.65);
-  const timing = valveTiming(p),
-    { ivc, evo } = timing;
+  const timing = valveTiming(p);
   timing.lift = p.liftFactor ?? p.lift / 100;
+  timing.follower = follower(p, timing.lift);
+  if (timing.follower?.extra)
+    timing.ivc += Math.ceil(timing.follower.extra / step) * step;
+  const { ivc, evo } = timing;
   const ports = {
     timing,
     manifold,
@@ -408,6 +429,8 @@ export function solveCycle(
   const gasStartT = charge.temperature;
   let reference = null,
     variance = 0,
+    core = T,
+    shell = T,
     hot = T,
     cold = T,
     transfer = 0;
@@ -470,9 +493,12 @@ export function solveCycle(
           T,
           heat > 0 ? progressAt(combustion, angle) : 0,
           reference,
+          p.shellShare / 100,
         );
         T = split.bulk;
         hot = split.hot;
+        core = split.core;
+        shell = split.shell;
         cold = split.cold;
         variance = split.variance;
       } else {
@@ -501,7 +527,8 @@ export function solveCycle(
       pressure = outflow.pressure;
       T = outflow.temperature;
     }
-    if (!variableHeat || angle <= ivc || angle > evo) hot = cold = T;
+    if (!variableHeat || angle <= ivc || angle > evo)
+      core = shell = hot = cold = T;
     // Oxygen-weighted residence time at an equivalent 2200 K. Relative index only.
     if (heat > 0 && angle > ignition && angle <= evo && hot > 1500) {
       const oxygen = clamp(1 - 0.96 / combustion.lambda, 0, 1);
@@ -546,6 +573,8 @@ export function solveCycle(
     samples.push({
       angle,
       hot,
+      core,
+      shell,
       cold,
       volumeBurned:
         heat > 0 ? Math.min(1, (hot / T) * progressAt(combustion, angle)) : 0,
@@ -561,13 +590,15 @@ export function solveCycle(
       wallFilmKg: delivery.wallFilmKg,
       injectedFuel: delivery.injected,
       vaporizedFuel: delivery.vaporized,
+      airborneFuel: delivery.airborne,
+      dropMicrons: delivery.remainingDiameter,
       sparkActive:
         p.sparkEnergy > 0 &&
         angle >= combustion.sparkAngle &&
         angle < combustion.sparkAngle + combustion.sparkDuration,
       injectionActive: activeAt(angle),
-      intakeLift: valveLift(angle, timing.ivo, ivc, period) * timing.lift,
-      exhaustLift: valveLift(angle, evo, timing.evc, period) * timing.lift,
+      intakeLift: actualLift(angle, timing, true),
+      exhaustLift: actualLift(angle, timing, false),
       intakeMassFlow: angle <= ivc || angle > evo ? outflow.intakeMassFlow : 0,
       exhaustMassFlow:
         angle <= ivc || angle > evo ? outflow.exhaustMassFlow : 0,
@@ -622,6 +653,9 @@ export function solveCycle(
     ambient,
     metrics: {
       torque,
+      springMargin: timing.follower?.margin ?? null,
+      floatPeak: timing.follower?.peakGap ?? 0,
+      seatImpact: timing.follower?.impact ?? 0,
       knockIntegral,
       knockAngle: combustion.knockAngle ?? null,
       dropletMicrons: combustion.dropletMicrons,
@@ -648,6 +682,7 @@ export function solveCycle(
       fresh,
       pulseCount: fuel > 0 ? combustion.shots.length : 0,
       preIgnition: Number(combustion.preIgnition),
+      peakCore: Math.max(...samples.map((x) => x.core)),
       peakZone: Math.max(...samples.map((x) => x.hot)),
       efficiency:
         fuelKgPerSecond > 0 ? power / (fuelKgPerSecond * p.fuelLhv * 1e6) : 0,
@@ -733,9 +768,31 @@ export function sampleCycle(cycle, angle, rpm = cycle.p.rpm) {
     angle,
     ...k,
     tdc: period / 2,
+    valveSeparation: cycle.timing.follower?.trace
+      ? Math.max(
+          0,
+          actualLift(angle, cycle.timing, true) -
+            valveLift(angle, ivo, ivo + 220) * cycle.timing.lift,
+          actualLift(angle, cycle.timing, false) -
+            valveLift(angle, evo, evc) * cycle.timing.lift,
+        )
+      : 0,
     direct: combustion.direct,
     diesel: combustion.diesel,
     hot: lerp("hot"),
+    core: lerp("core"),
+    shell: lerp("shell"),
+    airborneFuel: delivery.airborne,
+    dropMicrons: delivery.remainingDiameter,
+    knockPulse:
+      combustion.knockAngle != null
+        ? reactionRate(angle, combustion.knockAngle, combustion.pulseDuration) *
+          combustion.pulseDuration
+        : 0,
+    earlyBurn:
+      combustion.preIgnition &&
+      angle >= combustion.ignition &&
+      angle < combustion.sparkAngle,
     cold: lerp("cold"),
     intakeWave: lerp("intakeWave"),
     exhaustWave: lerp("exhaustWave"),
@@ -749,8 +806,8 @@ export function sampleCycle(cycle, angle, rpm = cycle.p.rpm) {
     mass: lerp("mass"),
     intakeMassFlow: lerp("intakeMassFlow"),
     exhaustMassFlow: lerp("exhaustMassFlow"),
-    intakeLift: valveLift(angle, ivo, ivc, period) * cycle.timing.lift,
-    exhaustLift: valveLift(angle, evo, evc, period) * cycle.timing.lift,
+    intakeLift: actualLift(angle, cycle.timing, true),
+    exhaustLift: actualLift(angle, cycle.timing, false),
     knockIntegral: lerp("knockIntegral"),
     ivc,
     evo,
@@ -792,10 +849,16 @@ export function sampleCycle(cycle, angle, rpm = cycle.p.rpm) {
           Math.floor((angle * 4) / period)
         ],
   };
-  state.process = processStage(angle, state);
+  state.process =
+    state.knockPulse > 0.01
+      ? "End-gas autoignition"
+      : state.earlyBurn
+        ? "Pre-ignition"
+        : processStage(angle, state);
   state.fuelSpray = sampleFuelSpray(
     {
       ...cycle.p,
+      deltaP: combustion.deltaP,
       rpm,
       injectionStart:
         combustion.shots.find((s) => angle >= s.start && angle < s.end)
@@ -824,6 +887,7 @@ export function thermalFlows(state, cycle) {
   const inletKPa =
     cycle.p.ambientPressure +
     cycle.p.capPressure * (1 - cycle.p.coolantLoss / 100);
+  const saturationK = 1 / (1 / 373.15 - Math.log(inletKPa / 101.325) / 4890);
   const suctionMargin = inletKPa - vaporKPa;
   const maxFlow = 100 * Math.sqrt(Math.max(0, suctionMargin) / 14);
   const pumpFlow = Math.min(maxFlow, requestedFlow);
@@ -831,7 +895,9 @@ export function thermalFlows(state, cycle) {
   const circulation = pumpFlow / (pumpFlow + 25);
   const radiatorFlow = pumpFlow * thermostat;
   const capacityRate = ((radiatorFlow / 60) * 3750) / cycle.p.count;
-  const UA = (40 * cycle.p.cooling) / 100;
+  const UA =
+    ((40 * cycle.p.cooling) / 100) *
+    (0.18 + 0.82 * ((cycle.p.fanSpeed ?? 100) / 100) ** 0.7);
   const radiator =
     capacityRate > 0
       ? capacityRate * (1 - Math.exp(-UA / capacityRate)) * (coolant - ambient)
@@ -849,6 +915,9 @@ export function thermalFlows(state, cycle) {
     pumpFlow,
     radiatorFlow,
     cavitation,
+    saturationK,
+    boilingMargin: saturationK - coolant,
+    outletK: capacityRate > 0 ? coolant - radiator / capacityRate : null,
     suctionMargin,
     vaporKPa,
     radiator,
@@ -869,7 +938,19 @@ export function advanceThermal(state, cycle, seconds) {
   const q = thermalFlows(state, cycle),
     heat = cycle.metrics.wallWatts,
     friction = cycle.metrics.frictionWatts;
+  // Heat rates and capacities are per chamber. Excess energy at the
+  // pressure cap vents water equivalent at 2.257 MJ/kg (1 kg/L).
+  const net = q.wallToCoolant + q.oilToCoolant + q.headToCoolant - q.radiator;
+  const energy = net * seconds;
+  const available = 8 * (1 - cycle.p.coolantLoss / 100);
+  const vent = Math.min(
+    available,
+    (Math.max(0, energy + (q.coolant - q.saturationK) * q.coolantCapacity) *
+      cycle.p.count) /
+      2.257e6,
+  );
   return {
+    ventLitres: vent,
     wall:
       state.wall +
       ((0.4 * heat +
@@ -891,9 +972,7 @@ export function advanceThermal(state, cycle, seconds) {
         12000,
     coolant:
       q.coolant +
-      ((q.wallToCoolant + q.oilToCoolant + q.headToCoolant - q.radiator) *
-        seconds) /
-        q.coolantCapacity,
+      (energy - (vent * 2.257e6) / cycle.p.count) / q.coolantCapacity,
     head:
       q.head + ((0.4 * heat - q.headToCoolant - q.headToWall) * seconds) / 4800,
     piston:

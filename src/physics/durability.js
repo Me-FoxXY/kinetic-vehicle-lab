@@ -140,9 +140,16 @@ export function advanceCondition(run, dt, oil, cooling, contact) {
     );
   }
   if (p.period === 720) {
+    const impact = run.cycle.metrics.seatImpact;
+    if (run.cycle.metrics.floatPeak > 1e-6) recordEvent(run, "Valve float");
+    // Dissipated seating energy per cycle, above a nominal 1 m/s margin.
+    const impactJ = 0.5 * p.valveMass * 0.001 * Math.max(0, impact ** 2 - 1);
     c.valve = Math.min(
       1,
-      c.valve + (dt * turns * (p.valveLeak / 100) ** 2) / 180,
+      c.valve +
+        dt *
+          ((turns * (p.valveLeak / 100) ** 2) / 180 +
+            (impactJ * run.rpm) / 120 / 250),
     );
   }
   if (c.bearing >= 1)

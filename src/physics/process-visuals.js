@@ -7,7 +7,10 @@ export function sampleFuelSpray(p, angle, active) {
   if (!active) return [];
   if (p.delivery === "direct") {
     const speed =
-      0.38 * Math.sqrt((2 * p.rail * 1e5) / (p.model === "D4" ? 835 : 745));
+      0.38 *
+      Math.sqrt(
+        (2 * (p.deltaP ?? p.rail) * 1e5) / (p.model === "D4" ? 835 : 745),
+      );
     const depth = Math.min(0.047, p.depth * 0.92);
     return Array.from({ length: directPoints }, (_, i) => {
       const d =

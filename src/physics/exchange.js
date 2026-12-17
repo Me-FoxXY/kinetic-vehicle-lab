@@ -1,3 +1,4 @@
+import { actualLift } from "./mechanics.js";
 // Compressible isentropic orifice, signed positive into the cylinder.
 // SI units. Effective valve curtain area is capped by twin seat throats.
 const R = 287,
@@ -31,6 +32,7 @@ export function valveTiming(p) {
   // Cam advance is specified in crank degrees. Match the educational grid.
   const shift = (v) => Math.round((v + (p.timingSlip ?? 0)) / 2) * 2;
   return {
+    period: 720,
     ivo: 710 - shift(p.intakeAdvance),
     ivc: 210 - shift(p.intakeAdvance),
     evo: 510 - shift(p.exhaustAdvance),
@@ -62,15 +64,13 @@ export function exchangeStep(prev, volume, angle, b) {
   const intakeMassFlow = port(
     manifold + (b.intakeWave ?? 0),
     intakeT,
-    valveLift(angle, timing.ivo, timing.ivc, timing.period) *
-      (timing.lift ?? 1),
+    actualLift(angle, timing, true),
     bore * 0.35,
   );
   const exhaustMassFlow = -port(
     exhaustP + (b.exhaustWave ?? 0),
     exhaustT,
-    valveLift(angle, timing.evo, timing.evc, timing.period) *
-      (timing.lift ?? 1),
+    actualLift(angle, timing, false),
     bore * 0.31,
   );
   return {

@@ -66,6 +66,22 @@ try {
   await page.goto(server.resolvedUrls.local[0]);
   await get(".labs button:enabled").first().waitFor();
   assert.equal(await page.title(), "Kinetic Vehicle Lab");
+  const mode = get("#workspace-mode");
+  await mode.selectOption("explore");
+  assert.ok(await get(".lesson").isVisible());
+  await mode.selectOption("workshop");
+  assert.ok(await get("#parts").isVisible());
+  await mode.selectOption("engineering");
+  assert.ok(await get("#views").isVisible());
+  await click(".instrument-panel .fold-panel");
+  assert.equal(await get(".tachometer").isVisible(), false);
+  await click(".instrument-panel .fold-panel");
+  const grip = await get(".view-panel .grip").boundingBox();
+  await page.mouse.move(grip.x + 4, grip.y + 7);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + 94, grip.y + 7, { steps: 5 });
+  await page.mouse.up();
+  assert.ok((await get(".view-panel").boundingBox()).x > 85);
   await click("#panel-customize");
   await click('[data-section="tach"]');
   await click("#panel-density");
@@ -73,12 +89,26 @@ try {
   assert.equal(await get(".tachometer").isVisible(), false);
   await page.reload();
   await get(".labs button:enabled").first().waitFor();
+  assert.ok((await get(".view-panel").boundingBox()).x > 85);
   assert.equal(await get(".tachometer").isVisible(), false);
   await click("#panel-customize");
   await click("#layout-reset");
   await key("Escape");
   assert.ok(await get(".tachometer").isVisible());
-  await click("[data-system=combustion]");
+  assert.ok((await get(".view-panel").boundingBox()).x < 50);
+  await click(".shortcuts button:first-child");
+  await click("#data-toggle");
+  await get("#chart-mode").selectOption("core");
+  await get("#metric-group").selectOption("loads");
+  await get("#metric-query").fill("valve");
+  assert.match(
+    await get("#telemetry").innerText(),
+    /Valve spring force margin/,
+  );
+  assert.doesNotMatch(await get("#telemetry").innerText(), /coolant/i);
+  await get("#metric-query").fill("");
+  await get("#metric-group").selectOption("all");
+  await click("#data-close");
   await click(".quick-events [data-event=burn]");
   await page.waitForFunction(() =>
     document

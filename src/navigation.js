@@ -86,6 +86,7 @@ export function navigation() {
     wheels: one(".road-right"),
   };
   function fold(value = "") {
+    if (!compact.matches) value = "";
     studio.dataset.drawer = value;
     for (const b of many("[data-drawer]:is(button)"))
       b.setAttribute("aria-expanded", String(b.dataset.drawer === value));

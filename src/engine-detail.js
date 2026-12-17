@@ -54,6 +54,17 @@ export function batchRigid(meshes) {
     );
     if (!combined) continue;
     const [first, ...rest] = members;
+    // A sleeve or coil belongs to the block or cover as a whole, but
+    // its original cylinder must still be selectable after batching.
+    if (members.some((m) => m.userData.pickCylinder)) {
+      let end = 0;
+      first.userData.pickRanges = members.map((m) => {
+        end +=
+          (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3;
+        return { end, id: m.userData.pickCylinder };
+      });
+      delete first.userData.pickCylinder;
+    }
     for (const m of members) m.geometry.dispose();
     first.geometry = combined;
     first.position.set(0, 0, 0);
@@ -68,6 +79,28 @@ export function batchRigid(meshes) {
   return meshes.filter((m) => !removed.has(m));
 }
 
+export function pickedCylinder(mesh, faceIndex) {
+  return (
+    mesh.userData.pickRanges?.find((r) => faceIndex < r.end)?.id ??
+    mesh.userData.pickCylinder
+  );
+}
+
+export function compressionRing(radius, height, gapAngle) {
+  const path = new T.Shape(),
+    start = gapAngle + 0.014,
+    end = gapAngle + 2 * Math.PI - 0.014;
+  path.absarc(0, 0, radius, start, end, false);
+  path.absarc(0, 0, radius - 0.035, end, start, true);
+  path.closePath();
+  return new T.ExtrudeGeometry(path, {
+    depth: height,
+    bevelEnabled: false,
+    curveSegments: 24,
+  })
+    .translate(0, 0, -height / 2)
+    .rotateX(-Math.PI / 2);
+}
 // A cut-back skirt leaves room for the small end to swing. Flats on the
 // two pin bosses sit on chords of the cylindrical thrust surfaces.
 export function pistonBoss(halfWidth) {

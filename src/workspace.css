@@ -1,0 +1,191 @@
+.studio:has(
+    #data-panel:not([hidden]),
+    #settings-panel:not([hidden]),
+    #monitor:not([hidden])
+  )
+  > #cycle-card {
+  display: none;
+}
+@media (min-width: 971px) and (max-height: 790px) {
+  .studio #views .camera-grid button {
+    min-height: 26px;
+    padding-block: 4px;
+  }
+  .studio #views .data-open {
+    min-height: 28px;
+    padding-block: 5px;
+  }
+}
+.metric-filter {
+  display: flex;
+  position: sticky;
+  top: 70px;
+  z-index: 2;
+  background: #161c20;
+  gap: 7px;
+  padding: 8px 0;
+}
+.metric-filter :is(select, input) {
+  width: 50%;
+  min-width: 0;
+  flex: 1;
+  color: #cedce5;
+  border: 1px solid #34414b;
+  border-radius: 5px;
+  padding: 8px;
+  font-size: 12px;
+  background-color: #21282d;
+}
+#no-metrics {
+  font-size: 12px;
+  color: #aebbcc;
+}
+.studio .workspace-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  white-space: nowrap;
+}
+.studio .workspace-head .grip {
+  font: 18px system-ui;
+  color: #8e9ba5;
+}
+.studio .workspace-head button {
+  cursor: pointer;
+}
+.studio .workspace-head .fold-panel {
+  font: 18px/1 system-ui;
+  width: 22px;
+  height: 24px;
+  color: #aebfc8;
+  padding: 0;
+  border-radius: 5px;
+  margin-left: auto;
+}
+.studio .workspace-head .fold-panel:hover {
+  background: #364149;
+  color: #fff;
+}
+.studio .instrument-panel .workspace-head {
+  letter-spacing: 1.1px;
+  margin-inline: 0;
+  gap: 4px;
+}
+.studio .instrument-panel .workspace-head .live-dot {
+  margin: 0;
+}
+.studio .workspace-head #panel-customize {
+  padding: 3px;
+  margin: 0 0 0 auto;
+}
+.studio .view-panel > .workspace-head {
+  margin-bottom: 10px;
+  padding: 0 1px 8px;
+  border-bottom: 1px solid #ffffff16;
+}
+.studio #workspace-mode {
+  font: 600 12px system-ui;
+  cursor: pointer;
+  color: #f0f4f6;
+  min-width: 0;
+  padding: 6px 19px 6px 6px;
+  flex: 1;
+  background-position: right 5px center;
+}
+.studio .shortcuts {
+  display: flex;
+  gap: 4px;
+}
+.studio .shortcuts button {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 600;
+  background: #253037;
+  color: #dbe5e9;
+  border-radius: 5px;
+  padding: 6px 3px;
+}
+.studio .shortcuts button:hover,
+.studio .shortcuts [aria-pressed="true"] {
+  color: #fff;
+  background: #6a2938;
+}
+.studio .lesson {
+  display: none;
+  color: #becbd2;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.studio[data-workspace="explore"] .lesson {
+  display: block;
+}
+.studio[data-workspace="explore"] .camera-grid,
+.studio[data-workspace="explore"] .panel-caption:has(+ .camera-grid),
+.studio[data-workspace="explore"] .firing-header,
+.studio[data-workspace="explore"] .firing-order,
+.studio[data-workspace="explore"] .labels-toggle:has(#labels) {
+  display: none !important;
+}
+.studio[data-workspace="explore"] .view-options button {
+  padding-block: 8px;
+}
+.studio .view-panel:has(#parts:not([hidden])) .workspace-head {
+  margin-bottom: 6px;
+}
+@media (min-width: 971px) and (min-height: 636px) {
+  .studio :is(.view-panel, .instrument-panel).moving {
+    z-index: 12;
+    box-shadow: 0 10px 34px #0009;
+    border-color: #8296a5;
+  }
+  .studio :is(.view-panel, .instrument-panel).moving .workspace-head {
+    cursor: grabbing;
+  }
+  .studio :is(.view-panel, .instrument-panel).folded > :not(.workspace-head) {
+    display: none !important;
+  }
+  .studio :is(.view-panel, .instrument-panel).folded .workspace-head {
+    margin-block: 0;
+    padding-block: 0;
+    border: 0;
+  }
+  .studio .view-panel .workspace-head {
+    position: sticky;
+    top: -2px;
+    z-index: 2;
+    background: #181c1f;
+  }
+  .studio #views .panel-caption {
+    margin-block: 10px;
+  }
+  .studio #views .panel-rule {
+    margin-block: 9px;
+  }
+  .studio #views .view-options button {
+    padding-block: 7px;
+    min-height: 31px;
+  }
+  .studio #views .labels-toggle {
+    margin-block: 8px;
+  }
+}
+@media (max-width: 970px), (max-height: 635px) {
+  .studio .workspace-head {
+    touch-action: auto;
+    cursor: auto;
+  }
+  .studio .workspace-head :is(.fold-panel, .grip) {
+    display: none;
+  }
+  .studio .view-panel > .workspace-head {
+    margin-right: 39px;
+  }
+  .studio .view-panel > .fold-close {
+    position: absolute;
+    right: 10px;
+    top: 13px;
+  }
+}

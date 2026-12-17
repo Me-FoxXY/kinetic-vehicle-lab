@@ -254,6 +254,36 @@ The piston-engine flame display uses a spherical equivalent volume clipped by th
 
 Rigid meshes share draw calls within a part and cylinder. Moving assemblies and independently removable components retain their transforms. **Monitor** shows frame rate, resolution scale and draw calls. Performance mode reduces spring tessellation and shadow refresh frequency. Changing render quality leaves the worker timestep and solver fidelity unchanged.
 
+### Phase 31 · Workspace controls
+
+Use the dropdown on the left, or **Views** on a phone. **Beginner** shows a short walkthrough and fewer controls. **Engineering** restores the full instruments. **Workshop** opens the part inspector. These are interface layouts. Changing them preserves the simulation state and solver fidelity.
+
+Drag either panel by its dotted grip on desktop. Use the minus and plus buttons to collapse or expand it. The browser remembers panel positions and collapsed states separately per layout. The selectors for component visibility are shared. Use **Explore → Customize panels → Restore defaults** to reset positions. Phones use drawers to keep the engine in view. **Burn**, **Oil** and **Loads** jump to the corresponding engine overlays.
+
+In **Engineering data**, choose a category and filter the readings by name. Try **valve**, **film**, **core** or **twist**. The cycle graph and CSV include the new chamber temperature and spray data. The view skips pose updates on concealed cylinder groups and reuses telemetry row elements.
+
+### Phase 32 · Engine detail
+
+Inspect the cutaway or separate the assembly to see main bearing seats, liner shoulders, casting webs and core plugs. The piston has staggered split compression rings and two oil-control rails. The cylinder banks include return hoses, clamps, spark coil wiring and toothed cam sprockets where applicable. Dimensions, hose routing, connections and tooth profiles are illustrative.
+
+### Phase 33 · Combustion regions
+
+In **Engine setup → Injection & gas dynamics**, adjust **Initial droplet size scale** and **Burned mass near wall**. Inspect the **Burned core** and **Near-wall layer** traces at the burn event. Engineering fidelity divides the burned mass into a hot core and a cooler layer in addition to the fresh mixture. A prescribed temperature deficit decreases as the burn completes. The energy equation includes all three temperature contributions and retains a common pressure. Outside the burn window, traces revert to bulk temperature. The layer split and mixing law are estimates.
+
+The liquid balance separates airborne fuel, wall film and vaporized fuel through ignition. Remaining droplet size is the equivalent diameter for a fixed initial population. The petrol ignition delay responds to charge temperature and vapor fraction. The knock pulse brightens the displayed rim. These approximations do not resolve turbulent chemistry or individual droplets. The single-cylinder reference fit was recomputed at the existing 2,500 and 3,600 RPM full-load anchors.
+
+### Phase 34 · Fluids and heat
+
+Raise **Sump foam target** while running, then return it to zero. Oil aeration builds and decays over time. It reduces delivery and the available bearing film. A short journal model uses viscosity, RPM, radial clearance, journal size and representative peak load to estimate a flooded thickness. Supply limits and aeration reduce the working film. The system uses one equivalent bearing and mean foam fraction.
+
+Change **Radiator fan speed** or **Cap pressure** in **Cooling system**. The radiator uses a fan-dependent conductance and reports an outlet temperature when coolant flows. Once the saturation temperature is reached, excess heat vents a water-equivalent mass using 2.257 MJ/kg. Vented and external losses share the eight-litre inventory. Check **Coolant boiling margin**, **Vented coolant** and **Monitor**. Local boiling and the pressure dynamics of the expansion tank are omitted.
+
+### Phase 35 · Loaded geometry and valve dynamics
+
+The worker integrates simultaneous crank bay torque from the output end, using a solid circular shaft approximation and an 80 GPa shear modulus. Signed rod shortening uses 210 GPa axial stiffness and the configured rod length. The renderer uses the loaded pin and piston coordinates. Chamber volume and mean torque retain their nominal kinematics. This is a quasi-static deformation estimate without torsional resonances or finite-element stresses.
+
+For a simulated valve float test, use a fresh V12 with **Engineering** solver fidelity. Under **Valve springs** set the spring rate to 24 N/mm, preload to 85 N, follower mass to 105 g and damping to 9 N·s/m. Raise governed speed to 5,700 RPM. Compare intake lift, recontact speed, valve float and minimum clearance with a 55 N/mm spring. The model integrates the follower at 0.25 crank-degree intervals when the contact force would become negative. The computed lift affects gas flow, valve clearance and animation. Recontact energy accelerates the representative valve wear index. Excess travel can trigger the existing impact trip. These are simulation experiments with illustrative parameters.
+
 ## Verification
 
 Run `npm run test:ui` with Chrome installed for a browser check of all five workspaces, Explore, Focus and responsive controls. Set `BROWSER_CHANNEL` to `msedge` to use Edge. The test starts and closes a local Vite server.

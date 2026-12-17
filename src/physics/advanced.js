@@ -1,10 +1,23 @@
-// Shared-pressure, two-zone ideal gas closure. Apply the first law to both
+// Shared-pressure ideal gas closure. Apply the first law to all three
 // zones together. The unburned mixture follows a polytrope from ignition.
 // With u(T)=700T+0.1T² the extra energy is 0.1 times the variance of T.
-export function zones(rhs, linear, bulk, fraction, reference) {
+export function zones(rhs, linear, bulk, fraction, reference, shellShare = 0) {
   if (fraction < 1e-6 || fraction >= 1 || !reference)
-    return { bulk, hot: bulk, cold: bulk, variance: 0 };
+    return {
+      bulk,
+      hot: bulk,
+      cold: bulk,
+      core: bulk,
+      shell: bulk,
+      variance: 0,
+    };
   const ratio = (1 - fraction) / fraction;
+  // Split the burned mass between a core and a cooler wall-adjacent
+  // layer. The assumed temperature deficit relaxes as mixing completes.
+  // Preserve burned mean enthalpy via the full mass-weighted variance.
+  const deficit = 0.38 * Math.sqrt(1 - fraction);
+  const enrichment = shellShare / (1 - shellShare);
+  const weight = ratio + (enrichment * deficit ** 2) / fraction;
   let mean = bulk,
     cold;
   for (let i = 0; i < 6; i++) {
@@ -14,17 +27,19 @@ export function zones(rhs, linear, bulk, fraction, reference) {
     );
     const spread = mean - cold;
     const residual =
-      linear * mean + 0.1 * (mean * mean + ratio * spread * spread) - rhs;
+      linear * mean + 0.1 * (mean * mean + weight * spread * spread) - rhs;
     if (Math.abs(residual) < 1e-6) break;
     mean -=
       residual /
-      (linear + 0.2 * (mean + ratio * spread * (1 - (0.255 * cold) / mean)));
+      (linear + 0.2 * (mean + weight * spread * (1 - (0.255 * cold) / mean)));
   }
   return {
     bulk: mean,
     cold,
     hot: mean + ratio * (mean - cold),
-    variance: ratio * (mean - cold) ** 2,
+    shell: mean + (ratio - deficit / fraction) * (mean - cold),
+    core: mean + (ratio + (enrichment * deficit) / fraction) * (mean - cold),
+    variance: weight * (mean - cold) ** 2,
   };
 }
 // Single reflected acoustic pulse in a constant-area runner. The pressure

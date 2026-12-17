@@ -65,7 +65,7 @@ export class EngineRun {
     this.condition = newCondition(this.config.count);
     this.feedback = resetFeedback();
     this.soc = 0.9;
-    this.rotorAngle = this.spool = this.lostCoolant = 0;
+    this.ventedCoolant = this.rotorAngle = this.spool = this.lostCoolant = 0;
     const k = this.config.ambientTemp + 273.15;
     this.thermal = cold
       ? { wall: k, oil: k, coolant: k, head: k, piston: k, bearing: k }
@@ -188,6 +188,7 @@ export class EngineRun {
     const a = (this.systems = equipmentState(this));
     const params = {
       hotSurfaceK: this.thermal.head,
+      journalLoadMPa: this.loads?.values.journalMPa,
       ...p,
       valveLeak: 0,
       chargeTemp: a.chargeTemp,
@@ -252,6 +253,7 @@ export class EngineRun {
       );
     }
     this.loads = loads(this.maps);
+    this.cycle.p.journalLoadMPa = this.loads.values.journalMPa;
     this.profile = torqueProfile(this.maps);
     this.total = aggregate(this.cycle, this.maps);
     this.thermalMap = {
@@ -345,7 +347,7 @@ export class EngineRun {
       if (this.soc === 0 && this.systems.batteryWatts < 0)
         return this.stop("Battery depleted");
       this.lostCoolant = Math.min(
-        8,
+        Math.max(this.lostCoolant, 8 * (1 - p.coolantLoss / 100)),
         this.lostCoolant + ((p.coolantLeak + p.gasket * 0.006) * dt) / 60,
       );
       this.angle = (this.angle + this.rpm * 6 * dt) % p.period;
@@ -355,9 +357,22 @@ export class EngineRun {
         this.thermal.oil,
         this.oil,
       );
+      this.thermalMap.p.coolantLoss = Math.min(
+        100,
+        p.coolantLoss + this.lostCoolant * 12.5,
+      );
       this.thermalMap.lubrication = oil;
       this.thermalMap.runningRPM = this.rpm;
       this.thermal = advanceThermal(this.thermal, this.thermalMap, dt);
+      if (this.thermal.ventLitres > 0) {
+        this.ventedCoolant += this.thermal.ventLitres;
+        this.lostCoolant += this.thermal.ventLitres;
+        this.thermalMap.p.coolantLoss = Math.min(
+          100,
+          p.coolantLoss + this.lostCoolant * 12.5,
+        );
+        recordEvent(this, "Coolant venting");
+      }
       this.oil = advanceOil(this.oil, p, this.rpm, this.thermal.oil, dt, oil);
       const flows = thermalFlows(this.thermal, this.thermalMap);
       this.pumpPhase = (this.pumpPhase + (flows.pumpFlow * dt) / 600) % 1;
@@ -470,11 +485,20 @@ export class EngineRun {
           gasTorque: 0,
           rodMPa: map.g.rotary ? null : 0,
           shaftFlex: 0,
+          rodShortening: 0,
+          driveTorque: 0,
+          twist: 0,
+          pinX: c.crankX,
+          pinY: c.crankY,
+          loadedPistonY: c.pistonY,
+          valveSeparation: 0,
           intakeMassFlow: 0,
           exhaustMassFlow: 0,
           gasTracers: { intake: [], exhaust: [] },
           process: this.reason,
         });
+      if (assembly.torsion)
+        assembly.torsion = { endTwist: 0, shearMPa: 0, flywheelTorque: 0 };
       assembly.gasTorque = 0;
       for (const k of Object.keys(assembly.metrics)) assembly.metrics[k] = 0;
       assembly.metrics.bsfc = null;
@@ -506,6 +530,7 @@ export class EngineRun {
         rotorAngle: this.rotorAngle,
         soc: this.soc,
         lostCoolant: this.lostCoolant,
+        ventedCoolant: this.ventedCoolant,
       },
       sparkEnergy: map.p.sparkEnergy,
       sparkAdvance: map.p.spark,

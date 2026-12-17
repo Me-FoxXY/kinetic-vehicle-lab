@@ -97,7 +97,8 @@ export function prepareCombustion(
     lambda = actualAfr === null ? null : actualAfr / (diesel ? 14.5 : 14.7);
   const portTemperature = 0.65 * chargeTemperature + 0.35 * wallTemperature;
   // Empirical Sauter diameter, D-squared lifetime and two fuel paths.
-  const dropletMicrons = 70 * (3 / deltaP) ** 0.35;
+  const dropletMicrons =
+    (70 * (3 / deltaP) ** 0.35 * (p.nozzleScale ?? 100)) / 100;
   const wet = clamp(
     (p.wallWetting / 100) *
       (dropletMicrons / 70) *
@@ -136,7 +137,7 @@ export function prepareCombustion(
       : (advance ? 1 : clamp(p.sparkEnergy / 30, 0, 1)) * mixtureStability) *
     clamp(1 - p.residual / 45, 0.2, 1);
   const completeness =
-    actualAfr === null
+    actualAfr === null || (diesel ? autoAngle : sparkTime) < p.ivc
       ? 0
       : (diesel
           ? 0.96
@@ -144,7 +145,20 @@ export function prepareCombustion(
         Math.min(1, actualAfr / (diesel ? 14.5 : 14.7)) *
         vaporFraction *
         ignitionQuality;
-  const delay = (0.0003 + 0.00035 * (1 - ignitionQuality)) * p.rpm * 6;
+  // Chemical induction period corrected for temperature and the fraction
+  // of fuel still liquid. Retain the prescribed spark kernel delay in the
+  // educational model. Diesel parcels already carry separate delays.
+  const delayCorrection =
+    p.fidelity === "engineering"
+      ? clamp(
+          Math.exp(950 * (1 / compressedT - 1 / 800)) *
+            (1 + 0.6 * (1 - vaporFraction)),
+          0.65,
+          2,
+        )
+      : 1;
+  const delay =
+    (0.0003 + 0.00035 * (1 - ignitionQuality)) * delayCorrection * p.rpm * 6;
   const ignition = diesel ? autoAngle : sparkTime + delay;
   const duration = clamp(
     (p.burnDuration +
@@ -199,6 +213,7 @@ export function prepareCombustion(
     preIgnition: advance > 0 && completeness > 0,
     cutoff,
     dropletMicrons,
+    deltaP,
     wet,
     filmTime,
     wallFilmKg: atSpark.wallFilmKg,
@@ -252,7 +267,14 @@ export function fuelState(c, angle, rpm) {
         film,
     );
   }
-  return { injected, wallFilmKg, vaporized };
+  const airborne = Math.max(0, injected - wallFilmKg - vaporized);
+  // Volume-equivalent diameter for a fixed initial droplet population.
+  const remainingDiameter =
+    injected > 0 && c.dropletMicrons
+      ? c.dropletMicrons *
+        Math.cbrt(airborne / Math.max(1e-18, injected * (1 - c.wet)))
+      : 0;
+  return { injected, wallFilmKg, vaporized, airborne, remainingDiameter };
 }
 export function reactionProgress(angle, start, duration) {
   const u = clamp((angle - start) / duration, 0, 1);

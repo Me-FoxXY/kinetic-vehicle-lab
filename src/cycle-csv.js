@@ -27,6 +27,10 @@ export function cycleCSV(samples) {
       "intake_wave_Pa",
       "exhaust_wave_Pa",
       "burned_volume_fraction",
+      "core_K",
+      "shell_K",
+      "airborne_liquid_kg",
+      "remaining_drop_um",
     ],
     ...samples.map((s) => [
       s.angle,
@@ -55,6 +59,10 @@ export function cycleCSV(samples) {
       s.intakeWave,
       s.exhaustWave,
       s.volumeBurned,
+      s.core,
+      s.shell,
+      s.airborneFuel,
+      s.dropMicrons,
     ]),
   ];
   return rows.map((row) => row.join(",")).join("\n");

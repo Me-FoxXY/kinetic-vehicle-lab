@@ -2,6 +2,8 @@ import { createRuler } from "./inspection.js";
 import {
   batchRigid,
   bearingRing,
+  compressionRing,
+  pickedCylinder,
   pistonBoss,
   thrustSkirt,
   headPlate,
@@ -655,6 +657,85 @@ export function createScene(container, onSelect = () => {}) {
       }
       for (const x of [-bore - 0.05, bore + 0.05])
         box(block, 0.19, base, length, mats.cast, x, base / 2, 0, 0.06);
+      // Coolant return and two clamped elbows on the exhaust face.
+      const sx = side * (bore + 0.47);
+      const high = deck - 0.43,
+        low = base + 0.19,
+        endZ = -length / 2 + 0.42;
+      tube(
+        block,
+        [
+          [side * (bore + 0.1), high, endZ],
+          [sx, high, endZ],
+          [sx + side * 0.2, high - 0.25, endZ],
+          [sx + side * 0.2, low + 0.25, endZ],
+          [sx, low, endZ],
+          [side * (bore + 0.1), low, endZ],
+        ],
+        0.098,
+        mats.rubber,
+        22,
+      );
+      for (const y of [low, high])
+        cyl(
+          block,
+          0.124,
+          0.095,
+          mats.chrome,
+          sx - side * 0.055,
+          y,
+          endZ,
+        ).rotation.z = Math.PI / 2;
+      for (let station = 0; station < rows; station++) {
+        const z = (station - center) * pitch;
+        const y = base + (deck - base) * 0.52;
+        for (const dir of [-1, 1]) {
+          const x = dir * (bore + 0.27);
+          cyl(block, 0.21, 0.1, mats.cast, x, y, z).rotation.z = Math.PI / 2;
+          cyl(block, 0.16, 0.112, mats.steel, x, y, z).rotation.z = Math.PI / 2;
+          cyl(block, 0.076, 0.14, mats.chrome, x, y, z, 6).rotation.z =
+            Math.PI / 2;
+          for (const offset of [-0.6, 0.6])
+            box(
+              block,
+              0.12,
+              deck - base - 0.12,
+              0.11,
+              mats.cast,
+              x - dir * 0.045,
+              (base + deck) / 2,
+              z + offset,
+            ).rotation.x = offset * 0.2;
+        }
+        // Liner shoulders and machined main bearing seats.
+        mesh(
+          block,
+          bearingRing(bore, bore + 0.072, 0.128),
+          mats.chrome,
+          0,
+          deck - 0.126,
+          z,
+        ).rotation.x = Math.PI / 2;
+        mesh(
+          block,
+          bearingRing(0.336, 0.434, 0.25),
+          mats.steel,
+          0,
+          0,
+          z + pitch / 2,
+        );
+        for (const dir of [-1, 1])
+          box(
+            block,
+            bore - 0.18,
+            0.24,
+            0.23,
+            mats.cast,
+            dir * (bore / 2 + 0.27),
+            0,
+            z + pitch / 2,
+          );
+      }
       const head = layer(group(bankRoot, "Cylinder head", "valvetrain", true), [
         side * 0.8,
         2.15,
@@ -729,6 +810,42 @@ export function createScene(container, onSelect = () => {}) {
         cyl(covers, 0.265, 0.12, mats.rubber, 0, deck + 1.63, z, 20);
         box(covers, 0.41, 0.05, 0.09, mats.gold, 0, deck + 1.71, z, 0.02);
       }
+      if (p.model !== "D4") {
+        axial(
+          covers,
+          0.056,
+          length - 0.24,
+          mats.rubber,
+          side * 0.635,
+          deck + 1.55,
+        );
+        for (let i = 0; i < rows; i++) {
+          const z = (i - center) * pitch;
+          tube(
+            covers,
+            [
+              [side * 0.28, deck + 1.6, z],
+              [side * 0.44, deck + 1.65, z],
+              [side * 0.565, deck + 1.61, z + 0.11],
+              [side * 0.635, deck + 1.55, z + 0.24],
+            ],
+            0.034,
+            mats.rubber,
+            10,
+          );
+          box(
+            covers,
+            0.16,
+            0.16,
+            0.075,
+            mats.steel,
+            side * 0.635,
+            deck + 1.55,
+            z - 0.18,
+            0.026,
+          );
+        }
+      }
       for (const x of [-0.4, 0, 0.4])
         box(covers, 0.045, 0.025, length - 0.8, mats.chrome, x, deck + 1.48, 0);
       for (let i = 0; i <= rows; i++)
@@ -752,7 +869,7 @@ export function createScene(container, onSelect = () => {}) {
           (deck + base) / 2,
           z,
         );
-        sleeve.userData.cylinder = id;
+        sleeve.userData.pickCylinder = id;
         const moving = layer(group(bankRoot, `Cylinder ${id}`, "rotating"), [
           side * 0.1,
           1.15,
@@ -766,27 +883,23 @@ export function createScene(container, onSelect = () => {}) {
         const outer = bore - 0.008,
           pinOffset = outer * Math.sqrt(1 - 0.72 ** 2);
         cyl(piston, outer, 0.23, mats.alloy, 0, crownOffset - 0.115, 0, 48);
-        for (const gap of [0.06, 0.125, 0.19]) {
-          cyl(
+        for (const [index, gap] of [0.06, 0.125, 0.19].entries()) {
+          const cut = (index * Math.PI * 2) / 3;
+          mesh(
             piston,
-            outer + 0.006,
-            0.029,
+            compressionRing(outer + 0.004, 0.029, cut),
             mats.black,
             0,
             crownOffset - gap,
-            0,
-            48,
           );
-          cyl(
-            piston,
-            outer + 0.007,
-            0.013,
-            mats.chrome,
-            0,
-            crownOffset - gap,
-            0,
-            48,
-          );
+          for (const offset of index === 2 ? [-0.01, 0.01] : [0])
+            mesh(
+              piston,
+              compressionRing(outer + 0.007, index === 2 ? 0.007 : 0.017, cut),
+              mats.chrome,
+              0,
+              crownOffset - gap + offset,
+            );
         }
         for (const dir of [-1, 1]) {
           mesh(piston, thrustSkirt(outer, dir), mats.alloy);
@@ -892,7 +1005,7 @@ export function createScene(container, onSelect = () => {}) {
             z,
             0.05,
           );
-          coil.userData.cylinder = id;
+          coil.userData.pickCylinder = id;
 
           box(
             covers,
@@ -1384,7 +1497,19 @@ export function createScene(container, onSelect = () => {}) {
         );
         const wheel = group(timing, "Cam sprocket", "valvetrain");
         wheel.position.set(camX, camY, 0);
-        axial(wheel, 0.5, 0.14, mats.alloy);
+        axial(wheel, 0.47, 0.14, mats.alloy);
+        for (let tooth = 0; tooth < 36; tooth++) {
+          const a = (tooth * Math.PI) / 18;
+          box(
+            wheel,
+            0.044,
+            0.062,
+            0.14,
+            mats.steel,
+            0.488 * Math.sin(a),
+            0.488 * Math.cos(a),
+          ).rotation.z = -a;
+        }
         axial(wheel, 0.16, 0.2, mats.steel);
         for (let j = 0; j < 6; j++) {
           const a = (j * Math.PI) / 3;
@@ -1399,7 +1524,7 @@ export function createScene(container, onSelect = () => {}) {
             12,
           );
         }
-        accessories.push({ g: wheel, ratio: 0.5 });
+        accessories.push({ g: wheel, ratio: 0.5, cam: true });
       }
     const pulley = group(timing, "Crank pulley", "rotating");
     axial(pulley, 0.75, 0.45, mats.black, 0, 0, 0.2);
@@ -1483,6 +1608,10 @@ export function createScene(container, onSelect = () => {}) {
     batchFasteners();
     meshList = batchRigid(meshList);
     for (const o of meshList) {
+      if (!o.name && !o.userData.ownedMaterial && !o.userData.dynamic) {
+        o.updateMatrix();
+        o.matrixAutoUpdate = false;
+      }
       o.userData.part = partName(o);
       o.userData.partId = [
         "Piston",
@@ -1518,6 +1647,10 @@ export function createScene(container, onSelect = () => {}) {
       !labelsOn &&
       explosion < 0.001;
 
+    for (const m of mechanisms) {
+      m.moving.visible = !closed && !roadMode;
+      if (closed) m.spark.visible = false;
+    }
     ghost.opacity =
       system === "pressure" || system === "stress" || system === "damage"
         ? 0.012
@@ -1627,7 +1760,10 @@ export function createScene(container, onSelect = () => {}) {
     rig,
     roadMode,
     roadView;
-  const lastPosition = V(),
+  const pin = V(),
+    wrist = V(),
+    axis = V(),
+    lastPosition = V(),
     shift = V();
   function interior(visible) {
     root.traverse((o) => {
@@ -1700,18 +1836,19 @@ export function createScene(container, onSelect = () => {}) {
       item.g.position.copy(item.base).addScaledVector(item.offset, explosion);
     rotary?.(current, system, view, isolate, explosion);
     for (const m of mechanisms) {
+      if (!m.moving.visible) continue;
       const c = current.assembly.cylinders[m.id - 1];
-      m.piston.position.y = c.pistonY * SCALE;
-      const from = V(c.crankX * SCALE, (c.crankY - c.shaftFlex) * SCALE, 0),
-        to = V(0, c.pistonY * SCALE, 0);
+      m.piston.position.y = c.loadedPistonY * SCALE;
+      const from = pin.set(c.pinX * SCALE, c.pinY * SCALE, 0),
+        to = wrist.set(0, c.loadedPistonY * SCALE, 0);
       m.rod.position.copy(from).add(to).multiplyScalar(0.5);
-      const rodAxis = to.clone().sub(from);
+      const rodAxis = axis.subVectors(to, from);
       m.rod.scale.y = rodAxis.length() - 0.44;
       m.rod.position.addScaledVector(rodAxis.normalize(), 0.05);
       m.rod.quaternion.setFromUnitVectors(up, rodAxis);
       m.big.position.copy(from);
       m.small.position.copy(to);
-      const crown = c.pistonY * SCALE + m.crownOffset,
+      const crown = c.loadedPistonY * SCALE + m.crownOffset,
         height = Math.max(0.015, m.deck - crown);
       m.gas.position.y = (m.deck + crown) / 2;
       m.gas.scale.y = height;
@@ -1763,7 +1900,7 @@ export function createScene(container, onSelect = () => {}) {
     }
     for (let i = 0; i < throws.length; i++) {
       const cylinder = current.assembly.cylinders[i];
-      throws[i].rotation.z = -radians(cylinder.pinAngle);
+      throws[i].rotation.z = -radians(cylinder.pinAngle) - cylinder.twist;
       throws[i].position.y = -cylinder.shaftFlex * SCALE;
     }
     for (const cam of cams)
@@ -1779,7 +1916,9 @@ export function createScene(container, onSelect = () => {}) {
     root.rotation.z = current.mountAngle ?? 0;
     if (compressor) compressor.rotation.z = -current.systems.rotorAngle;
     for (const a of accessories)
-      a.g.rotation.z = -radians(current.angle * a.ratio);
+      a.g.rotation.z = -radians(
+        current.angle * a.ratio + (a.cam ? current.config.timingSlip / 2 : 0),
+      );
     if (isolate && trackedPart) {
       trackedPart.getWorldPosition(shift).sub(lastPosition);
       lastPosition.add(shift);
@@ -1979,7 +2118,9 @@ export function createScene(container, onSelect = () => {}) {
         needsFrame = true;
         return;
       }
-      const id = metadata(hit.object, "cylinder");
+      const id =
+        pickedCylinder(hit.object, hit.faceIndex) ??
+        metadata(hit.object, "cylinder");
       onSelect(id || inspectedCylinder, hit.object.userData.part);
       break;
     }

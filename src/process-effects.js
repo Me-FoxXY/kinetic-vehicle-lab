@@ -13,6 +13,8 @@ export function createCylinderEffects(parent, deck, bore, side = 1) {
     uniforms: {
       intensity: { value: 0 },
       temperature: { value: 0 },
+      layer: { value: 0 },
+      knock: { value: 0 },
       progress: { value: 0 },
       extent: { value: 0 },
       depth: { value: 0 },
@@ -34,7 +36,7 @@ export function createCylinderEffects(parent, deck, bore, side = 1) {
     fragmentShader: `
       varying vec3 local;
       varying float facing;
-      uniform float intensity,temperature,progress;
+      uniform float intensity,temperature,progress,layer,knock;
       void main(){
         float r=length(local.xz);
         float ripple=.04*sin(17.*local.x+progress*7.)*sin(13.*local.z-progress*5.);
@@ -45,7 +47,8 @@ export function createCylinderEffects(parent, deck, bore, side = 1) {
         float core=(1.-smoothstep(.08,.78,r+ripple))*temperature;
         vec3 col=mix(vec3(1.,.30,.035),vec3(1.,.75,.19),intensity);
         col=mix(col,vec3(1.,.97,.76),core);
-        col=mix(col,vec3(.98,.19,.026),max(rim,1.-facing)*.94);
+        col=mix(col,vec3(.98,.12+.14*layer,.026),max(rim,1.-facing)*.94);
+        col+=knock*rim*vec3(.4,.55,.92);
         float front=exp(-75.*pow(abs(r+ripple-.78),2.));
         col+=front*vec3(.23,.31,.16)*temperature;
         col*=.88+.12*eddies+.11*intensity;
@@ -123,7 +126,7 @@ export function createCylinderEffects(parent, deck, bore, side = 1) {
       spray.visible = visible && c.fuelSpray.length > 0;
       for (const mesh of flowMeshes) mesh.visible = false;
       if (!visible) return;
-      const crown = c.pistonY * 20 + 0.4,
+      const crown = (c.loadedPistonY ?? c.pistonY) * 20 + 0.4,
         height = Math.max(0.02, deck - crown);
       if (flame.visible) {
         flameMaterial.depthTest = !inspection;
@@ -137,7 +140,9 @@ export function createCylinderEffects(parent, deck, bore, side = 1) {
           1,
           c.heatReleaseRate / Math.max(1, peak),
         );
-        flameMaterial.uniforms.temperature.value = Math.min(1, c.hot / 3000);
+        flameMaterial.uniforms.temperature.value = Math.min(1, c.core / 3000);
+        flameMaterial.uniforms.layer.value = Math.min(1, c.shell / 3000);
+        flameMaterial.uniforms.knock.value = Math.min(1, c.knockPulse);
         flameMaterial.uniforms.progress.value = c.burned;
       }
       if (arc.visible) {
@@ -156,7 +161,7 @@ export function createCylinderEffects(parent, deck, bore, side = 1) {
           deck + p.y * 20,
           p.z * 20,
         );
-        const drop = 0.64 + 0.48 * (1 - c.injectedFraction);
+        const drop = 0.5 + 0.7 * Math.min(1.5, c.dropMicrons / 70);
         transform.rotation.z = c.direct
           ? Math.atan2(side * p.x, Math.max(0.001, -p.y))
           : side * 1.13;

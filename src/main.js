@@ -35,6 +35,14 @@ const parts = [
   "Accessory drive",
 ];
 const settings = [
+  ["shellShare", "Burned mass near wall", 0, 35, 1, "%"],
+  ["nozzleScale", "Initial droplet size scale", 60, 180, 5, "%"],
+  ["springRate", "Valve spring rate", 18, 60, 1, "N/mm"],
+  ["valveMass", "Effective follower mass", 45, 125, 5, "g"],
+  ["seatForce", "Spring preload", 70, 250, 5, "N"],
+  ["springDamping", "Valve damping", 2, 35, 1, "N·s/m"],
+  ["fanSpeed", "Radiator fan speed", 0, 150, 5, "%"],
+  ["oilAir", "Sump foam target", 0, 50, 1, "%"],
   ["turbulence", "Charge motion scale", 30, 180, 5, "%"],
   ["chargeScale", "Intake pressure correction", 65, 125, 1, "%"],
   ["pickupRestriction", "Oil pickup obstruction", 0, 95, 1, "%"],
@@ -135,13 +143,17 @@ const settingGroups = [
   ],
   [
     "Lubrication & leak fault",
-    "oilLeak pickupRestriction drainRestriction filterRestriction contamination oilCharge oilViscosity oilPump oilRelief bearingClearance",
+    "oilLeak oilAir pickupRestriction drainRestriction filterRestriction contamination oilCharge oilViscosity oilPump oilRelief bearingClearance",
   ],
-  ["Cooling system", "coolant cooling pumpSpeed coolantLoss capPressure"],
+  [
+    "Cooling system",
+    "coolant cooling fanSpeed pumpSpeed coolantLoss capPressure",
+  ],
   [
     "Injection & gas dynamics",
-    "turbulence chargeScale pulses directAdvance rail dieselAdvance cetane preIgnition runner header recipMass scavenge",
+    "shellShare nozzleScale turbulence chargeScale pulses directAdvance rail dieselAdvance cetane preIgnition runner header recipMass scavenge",
   ],
+  ["Valve springs", "springRate valveMass seatForce springDamping"],
   ["Geometry", "bore stroke rod journalDiameter bearingSpan"],
   ["Boost & valve lift", "boostTarget wastegate intercooler lift"],
   ["ECU maps", "fuelLow fuelMid fuelHigh advanceLow advanceMid advanceHigh"],
@@ -227,7 +239,7 @@ document.querySelector("#app").innerHTML = `
 <p class="hint" id="run-state"></p>
 <details class="settings-group"><summary>Oil starvation demonstration</summary><p class="hint">Start a fresh V12 at 3,000 RPM with 1.8 L of oil and a 4 mm² leak. Monitor records the sequence up to failure. This resets the current engine and road test.</p><button id="oil-demo" class="full-button">Reset & run oil loss at 1×</button></details><p class="hint">Cold soak resets fluids and wear at ambient temperature. Starting from governed mode releases the load and closes the throttle for idle at 1×. Free running keeps your throttle and load settings.</p>
 <label class="field-label" for="mode">Operating mode</label><select id="mode"><option value="governed">Governed RPM · dynamometer</option><option value="free">Free running · load + inertia</option></select><label class="fuel-switch"><input id="fuel-enabled" type="checkbox" checked> Fuel injection enabled</label><p class="hint" id="mode-hint">The dynamometer holds the requested speed.</p>${groupedSettings}<label class="field-label" for="fidelity">Calculation model</label><select id="fidelity"><option value="engineering">Two-zone + heat transfer · 0.5°</option><option value="educational">Adiabatic educational model · 2°</option></select><p class="hint">Geometry changes rebuild the assembly. Load applies to the whole engine.</p><button id="refill-oil" class="full-button">Refill oil to selected charge</button><p class="hint">Leakage drains the sump in simulation time. Refilling adds oil; it does not erase leaked oil. Geometry and flow paths are schematic.</p><button id="reset" class="full-button">Reset simulation & settings</button></section>
-<section class="glass data-panel" id="data-panel" hidden aria-label="Engineering data"><div class="drawer-heading"><div><h2>Inside the cycle</h2><p id="chart-subtitle">Cylinder 1 · 720° crank rotation</p></div><button id="data-close" aria-label="Close engineering data">✕</button></div><label class="field-label" for="chart-mode">Cycle trace</label><select id="chart-mode"><option value="pv">Pressure–volume loop</option><option value="pressure">Cylinder pressure · bar</option><option value="temperature">Gas temperature · K</option><option value="hot">Burned zone · K</option><option value="cold">Unburned zone · K</option><option value="intakeWave">Intake wave · kPa</option><option value="exhaustWave">Exhaust wave · kPa</option><option value="heatReleasePerDegree">Heat release · J/°</option><option value="burned">Burn progress · %</option></select><div class="chart-wrapper"><canvas id="chart" role="img" aria-label="Calculated cylinder pressure over the cycle"></canvas></div><div class="strokes">${["Intake", "Compression", "Power", "Exhaust"].map((s, i) => `<button data-angle="${i * 180 + 90}">${s}</button>`).join("")}</div><div class="process-inspector"><strong id="process-stage">Waiting for cycle</strong><div id="process-state"></div><div class="event-controls"><button data-event="injection">Injection</button><button data-event="spark">Spark</button><button data-event="burn">Burn</button><button data-event="exhaust">Exhaust</button></div><button id="focus-cylinder" class="full-button">Focus selected cylinder</button></div><dl id="telemetry"></dl><h3 class="energy-title">Whole-engine energy rate</h3><dl id="energy-budget"></dl><button id="export" class="full-button">Export cylinder cycle CSV</button><p class="hint">Pressure and motion describe the selected cylinder. Torque, power and fuel rate describe the complete engine.</p></section>
+<section class="glass data-panel" id="data-panel" hidden aria-label="Engineering data"><div class="drawer-heading"><div><h2>Inside the cycle</h2><p id="chart-subtitle">Cylinder 1 · 720° crank rotation</p></div><button id="data-close" aria-label="Close engineering data">✕</button></div><label class="field-label" for="chart-mode">Cycle trace</label><select id="chart-mode"><option value="pv">Pressure–volume loop</option><option value="pressure">Cylinder pressure · bar</option><option value="temperature">Gas temperature · K</option><option value="core">Burned core · K</option><option value="shell">Near-wall layer · K</option><option value="dropMicrons">Airborne droplet · µm</option><option value="airborneFuel">Airborne liquid fuel · mg</option><option value="intakeLift">Intake lift · mm</option><option value="exhaustLift">Exhaust lift · mm</option><option value="hot">Burned zone · K</option><option value="cold">Unburned zone · K</option><option value="intakeWave">Intake wave · kPa</option><option value="exhaustWave">Exhaust wave · kPa</option><option value="heatReleasePerDegree">Heat release · J/°</option><option value="burned">Burn progress · %</option></select><div class="chart-wrapper"><canvas id="chart" role="img" aria-label="Calculated cylinder pressure over the cycle"></canvas></div><div class="strokes">${["Intake", "Compression", "Power", "Exhaust"].map((s, i) => `<button data-angle="${i * 180 + 90}">${s}</button>`).join("")}</div><div class="process-inspector"><strong id="process-stage">Waiting for cycle</strong><div id="process-state"></div><div class="event-controls"><button data-event="injection">Injection</button><button data-event="spark">Spark</button><button data-event="burn">Burn</button><button data-event="exhaust">Exhaust</button></div><button id="focus-cylinder" class="full-button">Focus selected cylinder</button></div><div class="metric-filter"><select id="metric-group" aria-label="Engineering data category"><option value="all">All readings</option><option value="burn">Combustion</option><option value="loads">Mechanics</option><option value="fluids">Fluids</option></select><input id="metric-query" aria-label="Filter engineering data" placeholder="Find a reading" type="search"></div><p id="no-metrics" hidden>No matching readings</p><dl id="telemetry"></dl><h3 class="energy-title">Whole-engine energy rate</h3><dl id="energy-budget"></dl><button id="export" class="full-button">Export cylinder cycle CSV</button><p class="hint">Pressure and motion describe the selected cylinder. Torque, power and fuel rate describe the complete engine.</p></section>
 <div class="scene-caption"><span class="overline">INTERACTIVE ENGINE STUDY</span><h1>Precision in motion.</h1><p id="view-description">A complete assembly. Every cycle calculated.</p></div>
 <section class="control-dock glass" aria-label="Simulation controls"><div class="systems"><span>SYSTEMS</span>${[
   ["all", "All"],
@@ -563,6 +575,10 @@ function controlsFor(p) {
     "exhaustAdvance",
     "valveLeak",
     "timingSlip",
+    "springRate",
+    "seatForce",
+    "springDamping",
+    "valveMass",
   ])
     $(id).closest(".range-control").hidden = rotor || two;
   $("scavenge").closest(".range-control").hidden = !two;
@@ -855,6 +871,8 @@ function updateUI() {
     warnings.push("Misfire · cyl " + misses.map((x) => x.id).join(", "));
   if (s.damage > 0.01) warnings.push("Damage " + fmt(100 * s.damage, 0) + "%");
   if (s.clearance <= 0) warnings.push("Piston interference");
+  if (!s.stopped && s.metrics.floatPeak > 1e-6) warnings.push("Valve float");
+  if (s.thermal.ventLitres > 0) warnings.push("Coolant venting");
   if (s.oil.filmRatio < 1) warnings.push("Film breakdown");
   if (!s.config.fuelEnabled) warnings.push("Fuel cut");
   if (s.metrics.preIgnition) warnings.push("Hot-spot ignition");
@@ -892,6 +910,53 @@ function updateUI() {
     )
     .join("");
   const rows = [
+    ...(s.config.fidelity === "engineering"
+      ? [
+          [
+            "Burned core / near-wall",
+            c.burned > 0 && c.burned < 1
+              ? fmt(c.core, 0) + " / " + fmt(c.shell, 0) + " K"
+              : "—",
+          ],
+          ["Peak core temperature", fmt(s.metrics.peakCore, 0) + " K"],
+        ]
+      : []),
+    ["Airborne liquid fuel", fmt(c.airborneFuel * 1e6, 3) + " mg"],
+    ["Remaining droplet diameter", fmt(c.dropMicrons, 1) + " µm"],
+    ["Oil aeration", fmt(s.oil.aeration * 100, 1) + " %"],
+    ["Journal eccentricity ratio", fmt(s.oil.eccentricity, 4)],
+    ["Fully flooded oil film", fmt(s.oil.floodedMicrons, 2) + " µm"],
+    ["Coolant boiling margin", fmt(s.cooling.boilingMargin, 1) + " K"],
+    [
+      "Radiator outlet",
+      s.cooling.outletK == null
+        ? "No flow"
+        : fmt(s.cooling.outletK - 273.15, 1) + " °C",
+    ],
+    ["Vented coolant", fmt(s.systems.ventedCoolant * 1000, 2) + " mL"],
+    ...(s.assembly.torsion
+      ? [
+          [
+            "Crank end twist",
+            fmt((s.assembly.torsion.endTwist * 180) / Math.PI, 3) + "°",
+          ],
+          ["Peak shaft shear", fmt(s.assembly.torsion.shearMPa, 2) + " MPa"],
+          ["Rod shortening · signed", fmt(c.rodShortening * 1e6, 2) + " µm"],
+        ]
+      : []),
+    ...(s.config.period === 720 && s.config.fidelity === "engineering"
+      ? [
+          ["Valve spring force margin", fmt(s.metrics.springMargin, 1) + " N"],
+          [
+            "Valve float · now / peak",
+            fmt(c.valveSeparation * 1000, 3) +
+              " / " +
+              fmt(s.metrics.floatPeak * 1000, 3) +
+              " mm",
+          ],
+          ["Valve recontact speed", fmt(s.metrics.seatImpact, 2) + " m/s"],
+        ]
+      : []),
     [
       "Burned / fresh zone",
       s.config.fidelity === "engineering" && c.burned > 0 && c.burned < 1
@@ -1145,7 +1210,18 @@ function updateUI() {
         : "Free running",
     ],
   ];
-  $("telemetry").innerHTML = rows
+  const query = $("metric-query").value.toLowerCase().trim();
+  const filter = {
+    burn: /burn|core|airborne|droplet|knock|heat|ignition|fuel|vapor|inject|CA50|spark|flame|AFR|charge|gas|CO₂|CO \/|Thermal NO|cylinder pressure/i,
+    loads:
+      /crank|piston|valve|rod|bearing|journal|shaft|torque|inertia|fatigue|damage|roll|friction/i,
+    fluids:
+      /oil|coolant|thermostat|pump|sump|radiator|filter|film|drain|eccentricity/i,
+  }[$("metric-group").value];
+  const visibleRows = rows
+    .filter(
+      ([k]) => (!filter || filter.test(k)) && k.toLowerCase().includes(query),
+    )
     .filter(
       ([k]) =>
         !(s.config.period === 1080 && /Piston|Inertia/.test(k)) &&
@@ -1158,9 +1234,20 @@ function updateUI() {
             .replace("Cylinder", "Chamber")
         : k,
       v,
-    ])
-    .map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`)
-    .join("");
+    ]);
+  $("no-metrics").hidden = visibleRows.length !== 0;
+  const list = $("telemetry");
+  const signature = visibleRows.map((row) => row[0]).join("|");
+  if (list.dataset.fields !== signature) {
+    list.dataset.fields = signature;
+    list.innerHTML = visibleRows
+      .map(([k]) => `<div><dt>${k}</dt><dd></dd></div>`)
+      .join("");
+  }
+  visibleRows.forEach(([, value], i) => {
+    const reading = list.children[i].lastElementChild;
+    if (reading.textContent !== value) reading.textContent = value;
+  });
   document
     .querySelectorAll("[data-angle]")
     .forEach((b) =>
@@ -1182,23 +1269,35 @@ function drawChart() {
       samples,
       state?.assembly.cylinders[selectedCylinder - 1],
     );
+  const conversion = {
+    intakeLift: [1000, "mm"],
+    exhaustLift: [1000, "mm"],
+    airborneFuel: [1e6, "mg"],
+    dropMicrons: [1, "µm"],
+    core: [1, "K"],
+    shell: [1, "K"],
+  }[trace];
   const wave = trace.endsWith("Wave");
-  const factor = wave
-    ? 0.001
-    : trace === "pressure"
-      ? 1e-5
-      : trace === "burned"
-        ? 100
-        : 1;
-  const unit = wave
-    ? "kPa"
-    : trace === "pressure"
-      ? "bar"
-      : ["hot", "cold", "temperature"].includes(trace)
-        ? "K"
+  const factor = conversion
+    ? conversion[0]
+    : wave
+      ? 0.001
+      : trace === "pressure"
+        ? 1e-5
         : trace === "burned"
-          ? "%"
-          : "J/°";
+          ? 100
+          : 1;
+  const unit = conversion
+    ? conversion[1]
+    : wave
+      ? "kPa"
+      : trace === "pressure"
+        ? "bar"
+        : ["hot", "cold", "temperature"].includes(trace)
+          ? "K"
+          : trace === "burned"
+            ? "%"
+            : "J/°";
   const peak = Math.max(1, ...samples.map((s) => Math.abs(s[trace] * factor)));
   const interval = 10 ** Math.floor(Math.log10(peak));
   $("chart").setAttribute(
@@ -1485,6 +1584,16 @@ import "./extended.css";
 import { guide } from "./inspection.js";
 import { navigation } from "./navigation.js";
 navigation();
+import { workspace } from "./workspace.js";
+$("metric-query").oninput = $("metric-group").onchange = () => {
+  if (state) updateUI();
+  const panel = $("data-panel");
+  const filter = panel.querySelector(".metric-filter");
+  panel.scrollTop +=
+    filter.getBoundingClientRect().top -
+    panel.querySelector(".drawer-heading").getBoundingClientRect().bottom -
+    5;
+};
 import { setupStudio } from "./studio-ui.js";
 const updateCycle = setupStudio((local) => {
   if (state)
@@ -1496,3 +1605,5 @@ const updateCycle = setupStudio((local) => {
         state.config.period,
     );
 });
+
+workspace();

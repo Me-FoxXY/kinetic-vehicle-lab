@@ -1,3 +1,4 @@
+import { shaftTwist } from "./mechanics.js";
 import { shaftResponse } from "./durability.js";
 import { rodStress, rodArea } from "./stress.js";
 import { balance, rotaryPose } from "./advanced.js";
@@ -32,6 +33,13 @@ export function sampleAssembly(
     return {
       ...state,
       rodMPa,
+      rodShortening: rodMPa == null ? 0 : (rodMPa / 210000) * map.g.l,
+      driveTorque:
+        rodMPa == null
+          ? state.gasTorque
+          : ((state.pressure - map.ambient) * map.g.area -
+              (state.acceleration * map.p.recipMass) / 1000) *
+            state.dx,
       shaftFlex: shaftResponse(force, map.p).flexMicrons * 1e-6,
       id,
       misfire: map.fuel > 0 && map.combustion.heat === 0,
@@ -47,6 +55,7 @@ export function sampleAssembly(
   const metrics = aggregate(cycle, maps);
   return {
     cylinders,
+    torsion: cycle.g.rotary ? null : shaftTwist(cylinders, cycle.p, rows),
     metrics,
     gasTorque: cylinders.reduce((sum, c) => sum + c.gasTorque, 0),
     displacement:

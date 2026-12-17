@@ -9,6 +9,7 @@ export function createOilState(charge = 8) {
     burnedLitres: 0,
     initialLitres: charge,
     addedLitres: 0,
+    entrained: 0,
     circulationPhase: 0,
     drainPhase: 0,
   };
@@ -39,7 +40,17 @@ export function oilCircuit(
     0,
     inventory.sumpLitres + inventory.circuitLitres - 9,
   );
-  const aeration = clamp((1 - pickup) * 0.65 + overfill * 0.06, 0, 0.8);
+  // Free air at the pickup plus bubbles recirculated from the sump.
+  const foamTarget = clamp(
+    ((p.oilAir ?? 0) / 100 + overfill * 0.06) * Math.min(1, rpm / 1800),
+    0,
+    0.6,
+  );
+  const aeration = clamp(
+    (1 - pickup) * 0.65 + (inventory.entrained ?? 0),
+    0,
+    0.8,
+  );
   const demand =
     (((p.oilPump ?? 12) * 1e-6 * Math.max(0, rpm)) / 60) *
     0.85 *
@@ -117,8 +128,32 @@ export function oilCircuit(
     1,
   );
   const pumpPower = (pumpPressure * pumpFlow) / 0.65;
-  const filmMicrons =
+  // Short journal approximation, 22 mm axial width. Solve the
+  // half-film load relation for eccentricity at the representative load.
+  const width = 0.022,
+    radius = p.journalDiameter * 0.0005;
+  const load = Math.max(
+    1,
+    (p.journalLoadMPa ?? 5 + 0.22 * p.throttle) * 1e6 * width * radius * 2,
+  );
+  const scale =
+    (((mu * rpm * Math.PI) / 30) * radius * width ** 3) /
+    (4 * (clearance * 1e-6) ** 2);
+  let low = 0,
+    high = 1;
+  for (let i = 0; i < 15; i++) {
+    const e = (low + high) * 0.5,
+      x = 1 - e * e;
+    if (scale * e * Math.sqrt(Math.PI ** 2 * x + 16 * e * e) < load * x * x)
+      low = e;
+    else high = e;
+  }
+  const eccentricity = rpm > 0 ? (low + high) * 0.5 : 1;
+  const floodedMicrons = clearance * (1 - eccentricity);
+  const supplyLimit =
     (clearance * 0.075 * filmIndex) / Math.sqrt(0.6 + 0.006 * p.throttle);
+  const filmMicrons = Math.min(supplyLimit, floodedMicrons) * (1 - aeration);
+
   const filmRatio =
     filmMicrons / (0.45 + 0.012 * p.contamination + 0.5 * p.filmWear);
 
@@ -130,6 +165,9 @@ export function oilCircuit(
     drainSeconds,
     returnLps: inventory.circuitLitres / drainSeconds,
     filterDrop,
+    foamTarget,
+    eccentricity,
+    floodedMicrons,
     filmMicrons,
     filmRatio,
     jetFlow: jets * pressure,
@@ -185,6 +223,12 @@ export function advanceOil(
     1;
   return {
     ...inventory,
+    entrained:
+      (inventory.entrained ?? 0) +
+      ((flow.foamTarget ?? 0) - (inventory.entrained ?? 0)) *
+        -Math.expm1(
+          -seconds / (flow.foamTarget > inventory.entrained ? 0.45 : 2.5),
+        ),
     circulationPhase,
     drainPhase: ((inventory.drainPhase ?? 0) + returned / 0.12) % 1,
     sumpLitres: Math.max(0, available - delivered - leaked),
