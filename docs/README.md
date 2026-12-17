@@ -1,0 +1,65 @@
+# Documentation
+
+[Back to Kinetic Vehicle Lab](../README.md)
+
+## Start here
+
+| I want to… | Guide |
+| --- | --- |
+| Run the app on a computer or phone | [Setup and troubleshooting](setup.md) |
+| Find a control, use a cutaway or save a setup | [Using the simulator](user-guide.md) |
+| Compare layouts, firing orders and displacements | [Engine family table](user-guide.md#engine-families) |
+| Understand calculated pressure, combustion, lubrication and component loads | [Engine model and limits](engine.md) |
+| Drive a vehicle, change propulsion or inspect brakes | [Drivetrain and vehicle](vehicle.md) |
+| Compare torque curves, run a study or read CSV units | [Dyno, analysis and data export](analysis.md) |
+| Trace a reading from the physics worker to the screen | [Architecture and development](architecture.md) |
+| Find background material for the models | [Engineering references](references.md) |
+
+## Guided experiments
+
+- **Combustion** — [pause at a firing event](user-guide.md#combustion-timeline), then compare [burn fraction and burned volume](analysis.md#interpreting-readings).
+- **Oil loss** — [trace supply and return](engine.md#fluid-supply-and-return), then run an [endurance fault](engine.md#failure-sequences) on a copy of the engine.
+- **Dynamometer calibration** — [import eight synthetic V12 readings](analysis.md#try-a-calibration-file) and compare fit and check errors.
+- **Road testing** — [drive a course](vehicle.md#driving), then export the [wheel and road measurements](analysis.md#choosing-an-export).
+
+## Phase index
+
+The guides group the original 35 development phases by topic. Use this table to find a phase by number.
+
+| Phase | Topic |
+| --- | --- |
+| 1 | [Engine cycle and shaft](engine.md#engine-cycle-and-shaft) |
+| 2 | [Fluids, heat and faults](engine.md#fluids-heat-and-faults) |
+| 3 | [Visual inspection](user-guide.md#reading-the-3d-model) |
+| 4 | [Dynamometer](analysis.md#dynamometer) |
+| 5 | [Drivetrain](vehicle.md#drivetrain) |
+| 6 | [Vehicle dynamics](vehicle.md#vehicle-dynamics) |
+| 7 | [Induction, ECU and electrical system](engine.md#induction-ecu-and-electrical-system) |
+| 8 | [Chassis, tyres and brake controls](vehicle.md#chassis-tyres-and-brake-controls) |
+| 9 | [Diagnostics, recording and comparison](user-guide.md#saving-and-replaying) |
+| 10 | [Combustion and gas dynamics](engine.md#combustion-and-gas-dynamics) |
+| 11 | [Alternative cycles](engine.md#alternative-cycles) |
+| 12 | [Driving](vehicle.md#driving) |
+| 13 | [Workshop](user-guide.md#inspection-and-measurement) |
+| 14 | [Engineering analysis](analysis.md#engineering-analysis) |
+| 15 | [Rendering and sound](user-guide.md#rendering-and-sound) |
+| 16 | [Torque calibration](analysis.md#torque-calibration) |
+| 17 | [Burning and exhaust estimates](engine.md#burning-and-exhaust-estimates) |
+| 18 | [Fluid supply and return](engine.md#fluid-supply-and-return) |
+| 19 | [Loads, shaft flex and fatigue](engine.md#loads-shaft-flex-and-fatigue) |
+| 20 | [Failure sequences](engine.md#failure-sequences) |
+| 21 | [Engine layouts](user-guide.md#engine-families) |
+| 22 | [Hybrid and electric drive](vehicle.md#hybrid-and-electric-drive) |
+| 23 | [Vehicle assembly](vehicle.md#vehicle-assembly) |
+| 24 | [Virtual workshop](vehicle.md#virtual-workshop) |
+| 25 | [ECU calibration](engine.md#ecu-calibration) |
+| 26 | [Studio and panels](user-guide.md#workspace-controls) |
+| 27 | [Mechanical detail](user-guide.md#reading-the-3d-model) |
+| 28 | [Inspection and measurement](user-guide.md#inspection-and-measurement) |
+| 29 | [Combustion timeline](user-guide.md#combustion-timeline) |
+| 30 | [Rendering](user-guide.md#rendering-and-sound) |
+| 31 | [Workspace controls](user-guide.md#workspace-controls) |
+| 32 | [Engine detail](user-guide.md#reading-the-3d-model) |
+| 33 | [Combustion regions](engine.md#combustion-regions) |
+| 34 | [Fluids and heat](engine.md#fluids-and-heat) |
+| 35 | [Loaded geometry and valve dynamics](engine.md#loaded-geometry-and-valve-dynamics) |
