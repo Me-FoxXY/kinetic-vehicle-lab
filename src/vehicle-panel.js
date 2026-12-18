@@ -1,4 +1,5 @@
 import "./vehicle-panel.css";
+import { trend, vehicleSignals } from "./trend.js";
 
 const $ = (id) => document.getElementById(id);
 const fmt = (x, d = 1) =>
@@ -39,6 +40,15 @@ export function vehiclePanel() {
   const table = document.createElement("table");
   table.innerHTML = `<thead><tr><th>Tyre</th><th>Load · N</th><th>Slip</th><th>Travel</th></tr></thead>
     <tbody>${names.map((name) => `<tr><th>${name}</th><td></td><td></td><td></td></tr>`).join("")}</tbody>`;
+  tabs.insertAdjacentHTML(
+    "beforeend",
+    '<button aria-pressed="false">Trend</button>',
+  );
+  const trace = trend("vehicle", details.parentElement, vehicleSignals);
+  const graph = $("vehicle-trend");
+  graph.classList.add("vehicle-only");
+  details.before(graph);
+  graph.hidden = true;
   const buttons = [...tabs.querySelectorAll("button")];
   let page = "Wheels",
     current;
@@ -112,6 +122,13 @@ export function vehiclePanel() {
     const front = c.frontLoad / Math.max(1, c.frontLoad + c.rearLoad);
     const bars = $("load-split");
     bars.hidden = page !== "Wheels";
+    graph.hidden = page !== "Trend";
+    trace(s.time, p.propulsion, s);
+    if (page === "Trend") {
+      put(header, "LIVE HISTORY");
+      details.replaceChildren();
+      return;
+    }
     if (page === "Wheels") {
       put(header, "TYRE CONTACT");
       for (const [i, a] of w.entries()) {

@@ -22,44 +22,34 @@ export function workspace() {
   head.insertAdjacentHTML("beforeend", fold("instruments"));
   const select = id("workspace-mode");
   const shortcuts = [
-    [
-      "Burn",
-      "Inspect combustion",
-      () => document.querySelector("[data-system=combustion]").click(),
-    ],
-    [
-      "Oil",
-      "Inspect lubrication",
-      () => document.querySelector("[data-system=lubrication]").click(),
-    ],
-    [
-      "Loads",
-      "Inspect connecting rod stress",
-      () => document.querySelector("[data-system=stress]").click(),
-    ],
+    ...document.querySelectorAll("#panel-layout [data-shortcut]"),
   ];
+  const source = (el) => document.querySelector(`[data-system="${el.value}"]`);
   id("views").insertAdjacentHTML(
     "afterbegin",
-    `<nav class="shortcuts" aria-label="Quick inspection">${shortcuts.map(([name, title]) => `<button title="${title}">${name}</button>`).join("")}</nav><p class="lesson">Drag the engine to orbit. Choose Cutaway to see inside, then Burn to follow one cycle.</p>`,
+    `<nav class="shortcuts" aria-label="Quick inspection">${shortcuts.map(() => "<button></button>").join("")}</nav><p class="lesson">Drag the engine to orbit. Choose Cutaway to see inside, then select Combustion to follow one cycle.</p>`,
   );
   const buttons = [...left.querySelectorAll(".shortcuts button")];
   buttons.forEach(
     (b, i) =>
       (b.onclick = () => {
-        shortcuts[i][2]();
+        source(shortcuts[i]).click();
         if (compact.matches) left.querySelector(".fold-close").click();
       }),
   );
   const syncShortcuts = () => {
     const active = document.querySelector(".systems .active")?.dataset.system;
     buttons.forEach((b, i) =>
-      b.setAttribute(
-        "aria-pressed",
-        String(["combustion", "lubrication", "stress"][i] === active),
-      ),
+      b.setAttribute("aria-pressed", String(shortcuts[i].value === active)),
     );
-    buttons[2].hidden = document.querySelector("[data-system=stress]").hidden;
+    buttons.forEach((button, i) => {
+      const target = source(shortcuts[i]);
+      button.textContent = shortcuts[i].dataset.caption;
+      button.title = target.textContent;
+      button.hidden = target.hidden;
+    });
   };
+  id("panel-layout").addEventListener("shortcuts", syncShortcuts);
   new MutationObserver(syncShortcuts).observe(
     document.querySelector(".systems"),
     { subtree: true, attributes: true, attributeFilter: ["class", "hidden"] },

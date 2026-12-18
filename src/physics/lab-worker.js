@@ -1,3 +1,4 @@
+import { commandPanel } from "./panels.js";
 import { captureRun } from "./road-data.js";
 import { startTrial } from "./course.js";
 import { Vehicle } from "./vehicle.js";
@@ -196,6 +197,9 @@ onmessage = ({ data: { type, value } }) => {
     case "serviceBrake":
       car.service(value);
       if (car.locked) playing = false;
+      break;
+    case "panel":
+      commandPanel(car, value);
       break;
     case "bump":
       car.bump();
