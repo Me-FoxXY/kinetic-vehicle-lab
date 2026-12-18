@@ -11,6 +11,7 @@ import {
   springPair,
 } from "./engine-detail.js";
 import { buildRotor } from "./rotary-scene.js";
+import { GpuTimer } from "./gpu-timer.js";
 import { FrameBudget } from "./render-quality.js";
 import { surfaceMaps, fastenerGeometry } from "./finishes.js";
 import { makeCircuits } from "./circuits.js";
@@ -39,6 +40,7 @@ export function createScene(container, onSelect = () => {}) {
     antialias: true,
     powerPreference: "high-performance",
   });
+  const gpu = new GpuTimer(renderer.getContext());
   const budget = new FrameBudget(devicePixelRatio);
   renderer.setPixelRatio(budget.ratio);
   renderer.shadowMap.autoUpdate = false;
@@ -48,7 +50,7 @@ export function createScene(container, onSelect = () => {}) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.localClippingEnabled = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
+  renderer.toneMappingExposure = 1.06;
   container.append(renderer.domElement);
   renderer.domElement.setAttribute(
     "aria-label",
@@ -64,7 +66,7 @@ export function createScene(container, onSelect = () => {}) {
     pmrem = new THREE.PMREMGenerator(renderer),
     environmentTarget = pmrem.fromScene(environment, 0.05);
   scene.environment = environmentTarget.texture;
-  scene.environmentIntensity = 0.65;
+  scene.environmentIntensity = 0.82;
   environment.dispose();
   pmrem.dispose();
   scene.add(new THREE.HemisphereLight(0xe1e8f2, 0x28241e, 1));
@@ -81,7 +83,8 @@ export function createScene(container, onSelect = () => {}) {
     far: 80,
   });
   key.shadow.bias = -0.0004;
-  key.shadow.normalBias = 0.035;
+  key.shadow.normalBias = 0.023;
+  key.shadow.radius = 2;
   scene.add(key);
   const rim = new THREE.DirectionalLight(0xb9d4ff, 2.7);
   rim.position.set(-14, 10, -12);
@@ -89,9 +92,24 @@ export function createScene(container, onSelect = () => {}) {
   const fill = new THREE.DirectionalLight(0xffffff, 1);
   fill.position.set(1, 3, 15);
   scene.add(fill);
+  const studioFloor = document.createElement("canvas");
+  studioFloor.width = studioFloor.height = 512;
+  const surface = studioFloor.getContext("2d");
+  const halo = surface.createRadialGradient(256, 256, 1, 256, 256, 110);
+  for (const [stop, color] of [
+    [0, "#2b343c"],
+    [0.32, "#192228"],
+    [0.7, "#10171b"],
+    [1, "#090b0d"],
+  ])
+    halo.addColorStop(stop, color);
+  surface.fillStyle = halo;
+  surface.fillRect(0, 0, 512, 512);
+  const floorMap = new THREE.CanvasTexture(studioFloor);
+  floorMap.colorSpace = THREE.SRGBColorSpace;
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(250, 250),
-    new THREE.MeshBasicMaterial({ color: 0x161a1a, toneMapped: false }),
+    new THREE.MeshBasicMaterial({ map: floorMap, toneMapped: false }),
   );
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -4.3;
@@ -116,6 +134,15 @@ export function createScene(container, onSelect = () => {}) {
     alloy: material(0xa5a9ab),
     steel: material(0x676e73, 0.85, 0.25),
     chrome: material(0xc1c5c9, 0.95, 0.2),
+    lubricated: new THREE.MeshPhysicalMaterial({
+      color: 0x988774,
+      metalness: 0.87,
+      roughness: 0.22,
+      clearcoat: 1,
+      clearcoatRoughness: 0.075,
+      ior: 1.46,
+    }),
+    copper: material(0xb87547, 0.83, 0.32),
     cast: material(0x4c5255, 0.65, 0.55),
     red: new THREE.MeshPhysicalMaterial({
       color: 0xae1830,
@@ -431,7 +458,9 @@ export function createScene(container, onSelect = () => {}) {
     });
     root.removeFromParent();
   }
+  const detailLayers = [];
   function build(p) {
+    detailLayers.length = 0;
     ruler.clear();
     disposeRoot();
     mechanisms = [];
@@ -543,7 +572,7 @@ export function createScene(container, onSelect = () => {}) {
       group(root, "Crankshaft", "rotating"),
       [0, -1.5, 0],
     );
-    axial(crankLayer, 0.23, length + 1, mats.chrome);
+    axial(crankLayer, 0.23, length + 1, mats.lubricated);
     for (let i = 0; i < (split ? banks * rows : rows); i++) {
       const z =
           ((i % rows) - center) * pitch +
@@ -719,7 +748,7 @@ export function createScene(container, onSelect = () => {}) {
         mesh(
           block,
           bearingRing(0.336, 0.434, 0.25),
-          mats.steel,
+          mats.lubricated,
           0,
           0,
           z + pitch / 2,
@@ -758,6 +787,66 @@ export function createScene(container, onSelect = () => {}) {
         mats.black,
         0,
         deck - 0.008,
+      );
+      // Service faces and oil feed. Passage liners and copper gasket beads
+      // stay attached to their bank through sectioning and explosion.
+      const passages = group(head, "Head galleries", "valvetrain");
+      detailLayers.push(passages);
+      const washers = [];
+      const oilLine = side * (bore + 0.34);
+      axial(passages, 0.056, length - 0.22, mats.copper, oilLine, deck + 0.32);
+      for (let i = 0; i < rows; i++) {
+        const z = (i - center) * pitch;
+        mesh(
+          passages,
+          bearingRing(bore - 0.01, bore + 0.036, 0.022),
+          mats.copper,
+          0,
+          deck - 0.014,
+          z,
+        ).rotation.x = Math.PI / 2;
+        for (const sign of [-1, 1]) {
+          const x = sign * (bore + 0.05);
+          washers.push(new THREE.Matrix4().makeTranslation(x, deck + 0.478, z));
+          for (const dz of [-0.6, 0.6]) {
+            mesh(
+              passages,
+              bearingRing(0.066, 0.083, 0.47),
+              mats.lubricated,
+              sign * (bore + 0.08),
+              deck + 0.244,
+              z + dz,
+            ).rotation.x = Math.PI / 2;
+          }
+        }
+        cyl(
+          passages,
+          0.085,
+          0.114,
+          mats.chrome,
+          oilLine,
+          deck + 0.32,
+          z,
+          6,
+        ).rotation.z = Math.PI / 2;
+        tube(
+          passages,
+          [
+            [oilLine, deck + 0.32, z],
+            [side * (bore + 0.44), deck + 0.23, z],
+            [side * (bore + 0.42), deck + 0.11, z + 0.21],
+            [side * (bore + 0.28), deck + 0.084, z + 0.25],
+          ],
+          0.034,
+          mats.copper,
+          9,
+        );
+      }
+      instances(
+        passages,
+        new THREE.TorusGeometry(0.085, 0.014, 5, 16).rotateX(Math.PI / 2),
+        mats.steel,
+        washers,
       );
       if (p.delivery !== "direct") {
         const feed = group(head, "Fuel rail", "induction");
@@ -804,6 +893,49 @@ export function createScene(container, onSelect = () => {}) {
         0,
         0.022,
       );
+      const harness = group(covers, "Harness", "ignition");
+      detailLayers.push(harness);
+      const edge = side * (bore + 0.21);
+      axial(harness, 0.058, length - 0.18, mats.rubber, edge, deck + 1.35);
+      for (let i = 0; i < rows; i++) {
+        const z = (i - center) * pitch;
+        box(
+          harness,
+          0.163,
+          0.129,
+          0.273,
+          mats.black,
+          edge,
+          deck + 1.36,
+          z,
+          0.024,
+        );
+        box(
+          harness,
+          0.102,
+          0.035,
+          0.11,
+          mats.copper,
+          edge,
+          deck + 1.423,
+          z,
+          0.01,
+        );
+        for (const dz of [-0.195, 0.195])
+          axial(harness, 0.076, 0.046, mats.alloy, edge, deck + 1.35, z + dz);
+        tube(
+          harness,
+          [
+            [edge, deck + 1.354, z],
+            [side * (bore + 0.322), deck + 1.32, z],
+            [side * (bore + 0.347), deck + 0.94, z + 0.18],
+            [side * (bore + 0.19), deck + 0.615, z + 0.22],
+          ],
+          0.031,
+          mats.rubber,
+          10,
+        );
+      }
       if (bank === 0) {
         const z = length * 0.31;
         cyl(covers, 0.31, 0.12, mats.steel, 0, deck + 1.54, z, 32);
@@ -1087,7 +1219,7 @@ export function createScene(container, onSelect = () => {}) {
       for (const x of [-0.38, 0.38]) {
         const cam = group(camLayer, "Camshaft", "valvetrain");
         cam.position.set(x, deck + 0.92, 0);
-        axial(cam, 0.11, length + 0.4, mats.chrome);
+        axial(cam, 0.11, length + 0.4, mats.lubricated);
         for (let i = 0; i < rows; i++) {
           const phase = order.indexOf(bank * rows + i + 1);
           for (const dz of [-0.3, 0.3]) {
@@ -2065,7 +2197,15 @@ export function createScene(container, onSelect = () => {}) {
     const fps = budget.sample(now);
     if (renderer.getPixelRatio() !== budget.ratio)
       renderer.setPixelRatio(budget.ratio);
-    const economical = budget.mode === "performance" || budget.ratio < 0.95;
+    const economical =
+      budget.mode === "performance" ||
+      (budget.mode === "auto" && budget.ratio < 0.95);
+    const microVisible =
+      !economical ||
+      isolate ||
+      explosion > 0.01 ||
+      camera.position.distanceTo(orbit.target) < 20;
+    for (const layer of detailLayers) layer.visible = microVisible;
     if (economical !== coarseSprings) {
       coarseSprings = economical;
       for (const m of mechanisms)
@@ -2075,22 +2215,25 @@ export function createScene(container, onSelect = () => {}) {
             : pair.userData.detail;
     }
     if (
-      !economical ||
-      now - lastShadow > 65 ||
+      now - lastShadow >=
+        (economical ? 65 : budget.mode === "quality" ? 0 : 32) ||
       !(roadMode || current?.running)
     ) {
       renderer.shadowMap.needsUpdate = true;
       lastShadow = now;
     }
+    const gpuMs = profileCallback ? gpu.begin(roadView) : undefined;
     const mirrorCalls =
       roadView === "Cockpit" ? rig.mirror(renderer, scene, rig.world, now) : 0;
     renderer.render(scene, camera);
+    gpu.end();
     renderer.info.render.calls += mirrorCalls;
     profileCallback?.(
       now,
       renderer.info,
       renderer.domElement.width,
       renderer.domElement.height,
+      gpuMs,
     );
     if (qualityReadout && fps !== undefined)
       qualityReadout.textContent = `${Math.round(fps)} fps · ${budget.ratio.toFixed(2)}× · ${renderer.info.render.calls} draws`;
@@ -2154,6 +2297,7 @@ export function createScene(container, onSelect = () => {}) {
       } else ruler.clear();
     },
     profileFrames(fn) {
+      gpu.reset();
       profileCallback = fn;
       if (fn) {
         savedQuality = budget.mode;
@@ -2208,7 +2352,9 @@ export function createScene(container, onSelect = () => {}) {
       rig.world.visible = true;
       explosion = desiredExplosion = 0;
       const exterior =
-        mode === "vehicle" && ["Body", "Chase", "Cockpit"].includes(nextView);
+        mode === "vehicle" &&
+        ["Body", "Chase", "Cockpit"].includes(nextView) &&
+        !(nextView === "Body" && s.panels?.bonnet.angle > 0.015);
       if (!exterior || changed) this.update(s.engine);
       else needsFrame = true;
       if (root.parent !== rig.body) {
@@ -2423,6 +2569,8 @@ export function createScene(container, onSelect = () => {}) {
       weave.dispose();
       badge.dispose();
       environmentTarget.dispose();
+      gpu.reset();
+      floorMap.dispose();
       floor.geometry.dispose();
       floor.material.dispose();
       floorShadow.geometry.dispose();

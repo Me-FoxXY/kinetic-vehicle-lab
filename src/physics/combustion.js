@@ -1,3 +1,4 @@
+import { injectionTrain, shotState } from "./injector.js";
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export function prepareCombustion(
   p,
@@ -39,19 +40,31 @@ export function prepareCombustion(
     : Math.min(p.injectionStart, deadline - 2);
   const gap = Math.min(7, (deadline - start) / (pulses * 2));
   const windowSeconds = (deadline - start - gap * (pulses - 1)) / (p.rpm * 6);
-  const fuel = p.fuelEnabled
-    ? Math.min(wanted, injectorFlow * windowSeconds)
-    : 0;
-  const durationSeconds = injectorFlow > 0 ? fuel / injectorFlow : 0;
+  let fuel = p.fuelEnabled ? Math.min(wanted, injectorFlow * windowSeconds) : 0;
+  let durationSeconds = injectorFlow > 0 ? fuel / injectorFlow : 0;
   const weights =
     pulses === 3 ? [0.12, 0.65, 0.23] : pulses === 2 ? [0.18, 0.82] : [1];
   let end = start;
-  const shots = weights.map((weight, i) => {
+  let shots = weights.map((weight, i) => {
     const begin = end + (i ? gap : 0),
       duration = weight * durationSeconds;
     end = begin + duration * p.rpm * 6;
     return { start: begin, end, duration };
   });
+  const dynamic = p.transient && p.fidelity === "engineering";
+  if (dynamic && fuel > 0) {
+    ({ shots, end, durationSeconds, fuel } = injectionTrain(
+      p,
+      weights,
+      injectorFlow,
+      deltaP,
+      start,
+      gap,
+      windowSeconds,
+      wanted,
+    ));
+  }
+  const cycleFactor = dynamic ? 1 + (p.cycleDeviation ?? 0) : 1;
   const compressedT = chargeTemperature * (p.compression * 0.83) ** 0.34;
   const ciDelay = clamp(
     0.00065 * Math.exp(3400 * (1 / compressedT - 1 / 850)) * (50 / p.cetane),
@@ -64,7 +77,7 @@ export function prepareCombustion(
   // A representative compression state and RMS charge motion replace a 3D field.
   const meanSpeed = (2 * p.stroke * 0.001 * p.rpm) / 60;
   const referenceRms = 0.32 * meanSpeed;
-  const rms = (referenceRms * (p.turbulence ?? 100)) / 100;
+  const rms = (cycleFactor * (referenceRms * (p.turbulence ?? 100))) / 100;
   const laminar = diesel
     ? 0
     : 0.36 *
@@ -88,7 +101,7 @@ export function prepareCombustion(
           15,
           100,
         ),
-        weight: weights[i],
+        weight: dynamic && fuel ? s.mass / fuel : weights[i],
       }))
     : null;
   const autoAngle = diesel ? parcels[0].ignition : 0;
@@ -98,7 +111,10 @@ export function prepareCombustion(
   const portTemperature = 0.65 * chargeTemperature + 0.35 * wallTemperature;
   // Empirical Sauter diameter, D-squared lifetime and two fuel paths.
   const dropletMicrons =
-    (70 * (3 / deltaP) ** 0.35 * (p.nozzleScale ?? 100)) / 100;
+    (70 *
+      (3 / (shots[0].pressure ?? deltaP)) ** 0.35 *
+      (p.nozzleScale ?? 100)) /
+    100;
   const wet = clamp(
     (p.wallWetting / 100) *
       (dropletMicrons / 70) *
@@ -158,7 +174,8 @@ export function prepareCombustion(
         )
       : 1;
   const delay =
-    (0.0003 + 0.00035 * (1 - ignitionQuality)) * delayCorrection * p.rpm * 6;
+    ((0.0003 + 0.00035 * (1 - ignitionQuality)) * delayCorrection * p.rpm * 6) /
+    cycleFactor;
   const ignition = diesel ? autoAngle : sparkTime + delay;
   const duration = clamp(
     (p.burnDuration +
@@ -173,13 +190,24 @@ export function prepareCombustion(
   );
   const sparkDuration = (p.sparkDuration / 1000) * p.rpm * 6;
   const fuelEnergy = fuel * p.fuelLhv * 1e6;
+  // The wall layer ignites after the core and burns more slowly.
+  // Both progress functions contribute to the same first-law heat input.
+  const front =
+    dynamic && !diesel
+      ? {
+          share: p.shellShare / 100,
+          lag: Math.min(duration * 0.18, p.rpm * 6 * 0.00055),
+          duration: duration * 1.18,
+        }
+      : null;
   const phasing = (fraction) => {
-    if (diesel && completeness > 0) {
+    if ((diesel || front) && completeness > 0) {
       let lo = ignition,
         hi = p.evo;
       for (let i = 0; i < 32; i++) {
         const mid = (lo + hi) / 2;
-        if (progressAt({ parcels }, mid) < fraction) lo = mid;
+        if (progressAt({ parcels, front, ignition, duration }, mid) < fraction)
+          lo = mid;
         else hi = mid;
       }
       return (lo + hi) / 2;
@@ -208,6 +236,8 @@ export function prepareCombustion(
     events,
     shots,
     parcels,
+    front,
+    cycleFactor,
     diesel,
     direct,
     preIgnition: advance > 0 && completeness > 0,
@@ -244,6 +274,9 @@ export function prepareCombustion(
 // Integrate exponential evaporation over the delivered part of a constant-rate
 // injector pulse. The oldest parcels have had longest to evaporate.
 export function fuelState(c, angle, rpm) {
+  let needle = 0,
+    pressureDrop = 0,
+    penetration = 0;
   let injected = 0,
     wallFilmKg = 0,
     vaporized = 0;
@@ -252,6 +285,27 @@ export function fuelState(c, angle, rpm) {
   ]) {
     const elapsed = Math.max(0, (angle - shot.start) / (rpm * 6));
     const pulse = Math.min(elapsed, shot.duration);
+    if (shot.rise && pulse > 0) {
+      const part = shotState(shot, elapsed, c.evaporationTime, c.filmTime);
+      injected += part.injected;
+      wallFilmKg += c.wet * part.film;
+      vaporized += Math.max(
+        0,
+        part.injected - (1 - c.wet) * part.air - c.wet * part.film,
+      );
+      if (elapsed < shot.duration) {
+        needle = part.needle;
+        pressureDrop = shot.pressure;
+        const speed =
+          0.38 * Math.sqrt((2 * pressureDrop * 1e5) / (c.diesel ? 835 : 745));
+        penetration = speed * 0.0015 * Math.log1p(elapsed / 0.0015);
+      }
+      continue;
+    }
+    if (pulse > 0 && elapsed < shot.duration) {
+      needle = 1;
+      pressureDrop = c.deltaP ?? 0;
+    }
     injected += c.injectorFlow * pulse;
     const remaining = (tau) =>
       c.injectorFlow *
@@ -274,7 +328,16 @@ export function fuelState(c, angle, rpm) {
       ? c.dropletMicrons *
         Math.cbrt(airborne / Math.max(1e-18, injected * (1 - c.wet)))
       : 0;
-  return { injected, wallFilmKg, vaporized, airborne, remainingDiameter };
+  return {
+    injected,
+    wallFilmKg,
+    vaporized,
+    airborne,
+    remainingDiameter,
+    needle,
+    pressureDrop,
+    penetration,
+  };
 }
 export function reactionProgress(angle, start, duration) {
   const u = clamp((angle - start) / duration, 0, 1);
@@ -304,6 +367,14 @@ export function processStage(angle, c) {
 
 // Empirical end-gas pulse. Accelerate a share of the remaining charge,
 // preserving total fuel energy and continuity of the progress and rate.
+function frontValue(c, angle, fn) {
+  const bulk = fn(angle, c.ignition, c.duration);
+  if (!c.front) return bulk;
+  return (
+    (1 - c.front.share) * bulk +
+    c.front.share * fn(angle, c.ignition + c.front.lag, c.front.duration)
+  );
+}
 export function progressAt(c, angle) {
   if (c.parcels)
     return Math.min(
@@ -314,7 +385,7 @@ export function progressAt(c, angle) {
         0,
       ),
     );
-  const base = reactionProgress(angle, c.ignition, c.duration);
+  const base = frontValue(c, angle, reactionProgress);
   if (c.knockAngle == null || angle <= c.knockAngle) return base;
   return (
     base +
@@ -327,11 +398,11 @@ export function rateAt(c, angle) {
       (sum, a) => sum + a.weight * reactionRate(angle, a.ignition, a.duration),
       0,
     );
-  const rate = reactionRate(angle, c.ignition, c.duration);
+  const rate = frontValue(c, angle, reactionRate);
   if (c.knockAngle == null || angle <= c.knockAngle) return rate;
   return (
     rate * (1 - 0.35 * reactionProgress(angle, c.knockAngle, c.pulseDuration)) +
-    (1 - reactionProgress(angle, c.ignition, c.duration)) *
+    (1 - frontValue(c, angle, reactionProgress)) *
       0.35 *
       reactionRate(angle, c.knockAngle, c.pulseDuration)
   );

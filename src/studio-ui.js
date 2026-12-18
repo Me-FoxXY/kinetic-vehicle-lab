@@ -17,6 +17,7 @@ const sections = {
   order: "Firing order",
   readout: "Pressure and temperature",
   cycle: "Combustion timeline",
+  trend: "Live trend in Engineering mode",
 };
 const storageKey = "kinetic.panels.v1";
 export function setupStudio(seek) {
@@ -41,11 +42,39 @@ export function setupStudio(seek) {
    )
    .join("")}
  <label><input type="checkbox" id="panel-density">Compact spacing</label>
+ <fieldset><legend>Quick inspection</legend>${["combustion", "lubrication", "stress"].map((key, i) => `<select data-shortcut="${key}" aria-label="Shortcut ${i + 1}"></select>`).join("")}</fieldset>
  <div><button type="button" id="layout-reset">Restore defaults</button><button>Done</button></div></form></dialog>`,
   );
   const dialog = byId("panel-layout");
   byId("panel-customize").onclick = () => dialog.showModal();
+  const picks = [...dialog.querySelectorAll("[data-shortcut]")];
+  const names = {
+    combustion: "Burn",
+    lubrication: "Oil",
+    stress: "Loads",
+    cooling: "Cooling",
+    pressure: "Gas",
+    temperature: "Heat",
+    rotating: "Crank",
+    induction: "Intake",
+    exhaust: "Outlet",
+    ignition: "Spark",
+    valvetrain: "Valve",
+    damage: "Wear",
+    all: "All",
+  };
+  for (const el of picks)
+    for (const key of Object.keys(names)) {
+      const source = document.querySelector(`[data-system="${key}"]`);
+      el.add(new Option(source.textContent, key));
+    }
   const apply = (settings) => {
+    for (const [i, el] of picks.entries()) {
+      const choice = settings?.shortcuts?.[i];
+      el.value = Object.hasOwn(names, choice) ? choice : el.dataset.shortcut;
+      el.dataset.caption = names[el.value];
+    }
+    dialog.dispatchEvent(new Event("shortcuts"));
     for (const el of dialog.querySelectorAll("[data-section]")) {
       const name = el.dataset.section;
       el.checked = settings?.[name] !== false;
@@ -66,7 +95,10 @@ export function setupStudio(seek) {
     } catch {}
   };
   dialog.onchange = () => {
-    const settings = { dense: byId("panel-density").checked };
+    const settings = {
+      shortcuts: picks.map((el) => el.value),
+      dense: byId("panel-density").checked,
+    };
     for (const el of dialog.querySelectorAll("[data-section]"))
       settings[el.dataset.section] = el.checked;
     persist(settings);

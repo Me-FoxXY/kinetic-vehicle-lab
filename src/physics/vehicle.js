@@ -1,3 +1,4 @@
+import { newPanels, movePanels } from "./panels.js";
 import { rideDefaults, verticalStep, relaxForce } from "./ride.js";
 import {
   pulleyRadii,
@@ -116,6 +117,7 @@ export class Vehicle {
     if (!settings.transmission && !p.auto) p.transmission = "Manual";
     this.box = gearbox(p);
     this.driveHeat = heatState(p);
+    this.panels = newPanels();
     this.pack = newPack(p);
     this.locked = false;
     this.carriers = [0, 0];
@@ -277,6 +279,7 @@ export class Vehicle {
     const p = this.p,
       ws = this.wheels;
     this.time += dt;
+    movePanels(this, dt);
     const frontShare =
       p.drive === "FWD" ? 1 : p.drive === "AWD" ? p.frontSplit / 100 : 0;
     let drivenSpeed = 0,

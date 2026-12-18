@@ -13,7 +13,7 @@ function batchRigid(parent) {
   parent.updateWorldMatrix(true, true);
   const inverse = parent.matrixWorld.clone().invert();
   parent.traverse((m) => {
-    if (!m.isMesh) return;
+    if (!m.isMesh || m.isInstancedMesh) return;
     if (!buckets.has(m.material)) buckets.set(m.material, []);
     buckets.get(m.material).push(m);
   });
@@ -54,7 +54,14 @@ function solid(parent, geometry, mat, x = 0, y = 0, z = 0) {
 const box = (g, m, x, y, z, w, h, d, r = 0.005) =>
   solid(g, new RoundedBoxGeometry(w, h, d, 1, r), m, x, y, z);
 function shaft(g, m, r, len, x = 0, y = 0, z = 0, axis = "z") {
-  const o = solid(g, new T.CylinderGeometry(r, r, len, 36), m, x, y, z);
+  const o = solid(
+    g,
+    new T.CylinderGeometry(r, r, len, r < 0.01 ? 12 : 36),
+    m,
+    x,
+    y,
+    z,
+  );
   if (axis === "z") o.rotation.x = half;
   if (axis === "x") o.rotation.z = half;
   return o;
@@ -75,6 +82,37 @@ function link(g, mat, r, a, b) {
   };
   move(a, b);
   return move;
+}
+// Share geometry and a draw call across moving links of the same material.
+// Rebuild only the active transforms, including the selected driven axles.
+function linkInstances(parent, material, geometry, capacity) {
+  const mesh = new T.InstancedMesh(geometry, material, capacity);
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  mesh.castShadow = true;
+  mesh.count = 0;
+  parent.add(mesh);
+  const up = V(0, 1, 0),
+    delta = V(),
+    pose = new T.Object3D();
+  return {
+    reset() {
+      mesh.count = 0;
+    },
+    add(a, b, radius = 1) {
+      delta.subVectors(b, a);
+      if (!delta.lengthSq()) return;
+      pose.position.lerpVectors(a, b, 0.5);
+      pose.scale.set(radius, delta.length(), radius);
+      pose.quaternion.setFromUnitVectors(up, delta.normalize());
+      pose.updateMatrix();
+      mesh.setMatrixAt(mesh.count++, pose.matrix);
+    },
+    commit() {
+      mesh.visible = mesh.count > 0;
+      if (mesh.visible) mesh.instanceMatrix.needsUpdate = true;
+    },
+  };
 }
 function teeth(g, mat, r, n, z, h) {
   const geom = new T.BoxGeometry(0.012, (r * 3) / n, h);
@@ -149,6 +187,7 @@ export function roadScene(scene) {
   for (const z of [-1.39, 1.29])
     shaft(frame, alloy, 0.022, 0.97, 0, 0.69, z, "x");
   for (const z of [-0.81, 0.7]) box(frame, steel, 0, 0.24, z, 1.04, 0.06, 0.07);
+  batchRigid(frame);
   // Axial clutch stack and parallel shaft gearbox with exposed teeth.
   const clutch = group(unit, 0, 0, 0.56),
     input = group(unit),
@@ -160,6 +199,7 @@ export function roadScene(scene) {
     const a = (i * turn) / 12;
     shaft(clutch, alloy, 0.01, 0.062, 0.15 * Math.sin(a), 0.15 * Math.cos(a));
   }
+  batchRigid(clutch);
   const plates = [];
   for (let i = 0; i < 5; i++)
     plates.push(
@@ -211,6 +251,7 @@ export function roadScene(scene) {
           R * 0.55 * Math.cos((a * turn) / 6),
           R * 0.55 * Math.sin((a * turn) / 6),
         );
+      batchRigid(g);
       pair.push({ g, wheel, edge, R });
     }
     gears.push(pair);
@@ -330,6 +371,24 @@ export function roadScene(scene) {
   }
   const frontGear = differential(drive),
     rearGear = differential(drive);
+  const springPts = Array.from({ length: 97 }, (_, j) =>
+    V(
+      0.062 * Math.cos((j * turn) / 12),
+      j / 96 - 0.5,
+      0.062 * Math.sin((j * turn) / 12),
+    ),
+  );
+  const cylinder = () => new T.CylinderGeometry(1, 1, 1, 16);
+  const shafts = linkInstances(world, alloy, cylinder(), 6);
+  const arms = linkInstances(world, steel, cylinder(), 16);
+  const dampers = linkInstances(world, red, cylinder(), 4);
+  const springs = linkInstances(
+    world,
+    gold,
+    new T.TubeGeometry(new T.CatmullRomCurve3(springPts), 96, 0.011, 7),
+    4,
+  );
+  const links = [shafts, arms, dampers, springs];
   const wheels = [];
   for (let i = 0; i < 4; i++) {
     const side = i % 2 ? -1 : 1;
@@ -338,8 +397,7 @@ export function roadScene(scene) {
       rim = group(spin),
       rub = group(rim),
       rotor = group(spin),
-      pads = group(hub),
-      tie = link(world, alloy, 0.015, V(), V(1, 0, 0));
+      pads = group(hub);
     const surface = solid(
       rub,
       new T.LatheGeometry(
@@ -408,35 +466,14 @@ export function roadScene(scene) {
       0.065,
       0.015,
     );
-    const springPts = Array.from({ length: 97 }, (_, j) =>
-      V(
-        0.062 * Math.cos((j * turn) / 12),
-        j / 96,
-        0.062 * Math.sin((j * turn) / 12),
-      ),
-    );
-    const spring = solid(
-      world,
-      new T.TubeGeometry(new T.CatmullRomCurve3(springPts), 96, 0.011, 7),
-      gold,
-    );
-    const arms = Array.from({ length: 4 }, () =>
-      link(world, steel, 0.018, V(), V(0, 1, 0)),
-    );
-    const damper = link(world, red, 0.032, V(), V(0, 1, 0));
-    const axle = link(world, alloy, 0.029, V(), V(1, 0, 0));
+    batchRigid(pads);
     wheels.push({
       rim,
       rotor,
       pads,
-      tie,
       caliper,
       hub,
       spin,
-      spring,
-      damper,
-      arms,
-      axle,
       side,
     });
   }
@@ -562,99 +599,70 @@ export function roadScene(scene) {
       prop.position.z = (diff.position.z - 0.24) / 2;
       prop.scale.z = (-diff.position.z - 0.24) / 1.05;
     }
-    wheels.forEach(
-      (
-        {
-          rim,
-          rotor,
-          caliper,
-          pads,
-          tie,
-          hub,
-          spin,
-          spring,
-          damper,
-          arms,
-          axle,
-          side,
-        },
-        i,
-      ) => {
-        const w = s.wheels[i],
-          front = i < 2;
-        const z = (Number(front) - p.front / 100) * p.wheelbase,
-          x = side * (p.track / 2 + w.offset);
-        hub.position.set(x, w.hubHeight, z);
-        const { depth, Disc, Pads } = w.parts;
-        rim.visible = depth < 1 && p.view !== "Cutaway";
-        caliper.visible = depth < 2;
-        pads.visible = depth < 3;
-        rotor.visible = depth < 4;
-        rotor.scale.x = Disc / 28;
-        pads.scale.x = Pads / 12;
-        rim.position.x = side * spread * 0.55;
-        caliper.position.x = side * (0.048 + spread * 0.32);
-        pads.position.x = side * spread * 0.22;
-        rotor.position.x = side * spread * 0.1;
-        const joint = V(
-          x - side * 0.1 + 0.13 * Math.sin(w.steer),
-          hub.position.y,
-          z + 0.13 * Math.cos(w.steer),
-        );
-        tie(
-          joint,
-          front && !detail
-            ? V(side * 0.44, 0, 0)
-                .add(rack.position)
-                .applyQuaternion(body.quaternion)
-                .add(body.position)
-            : joint,
-        );
-        hub.rotation.order = "YXZ";
-        hub.rotation.y = w.steer;
-        hub.rotation.z = -side * w.camber;
-        spin.rotation.x = w.rotation;
-        hub.scale.set(p.radius / 0.335, w.radius / 0.335, p.radius / 0.335);
-        hub.visible = spring.visible = !detail;
-        const strut = front && p.suspension === "strut";
-        const top = V(
-          side * (strut ? 0.58 : 0.47),
-          strut ? 0.82 : 0.69,
-          z - (front ? 0.4 * Math.tan((p.caster * Math.PI) / 180) : 0),
-        )
-          .applyQuaternion(body.quaternion)
-          .add(body.position);
-        const bottom = V(x * 0.81, hub.position.y - 0.065, z);
-        spring.position.copy(bottom);
-        spring.scale.y = top.distanceTo(bottom);
-        spring.quaternion.setFromUnitVectors(
-          V(0, 1, 0),
-          top.clone().sub(bottom).normalize(),
-        );
-        damper(bottom, detail ? bottom : top);
-        for (let j = 0; j < 4; j++) {
-          const dy = j < 2 ? 0.08 : -0.082;
-          const end = V(x * 0.88, hub.position.y + dy, z);
-          const mount = V(
-            0.44 * side,
-            p.radius + dy,
-            z + (j % 2 ? 0.17 : -0.17),
-          )
+    for (const batch of links) batch.reset();
+    wheels.forEach(({ rim, rotor, caliper, pads, hub, spin, side }, i) => {
+      const w = s.wheels[i],
+        front = i < 2;
+      const z = (Number(front) - p.front / 100) * p.wheelbase,
+        x = side * (p.track / 2 + w.offset);
+      hub.position.set(x, w.hubHeight, z);
+      const { depth, Disc, Pads } = w.parts;
+      rim.visible = depth < 1 && p.view !== "Cutaway";
+      caliper.visible = depth < 2;
+      pads.visible = depth < 3;
+      rotor.visible = depth < 4;
+      rotor.scale.x = Disc / 28;
+      pads.scale.x = Pads / 12;
+      rim.position.x = side * spread * 0.55;
+      caliper.position.x = side * (0.048 + spread * 0.32);
+      pads.position.x = side * spread * 0.22;
+      rotor.position.x = side * spread * 0.1;
+      hub.rotation.order = "YXZ";
+      hub.rotation.y = w.steer;
+      hub.rotation.z = -side * w.camber;
+      spin.rotation.x = w.rotation;
+      hub.scale.set(p.radius / 0.335, w.radius / 0.335, p.radius / 0.335);
+      hub.visible = !detail;
+      if (front && !detail)
+        shafts.add(
+          V(
+            x - side * 0.1 + 0.13 * Math.sin(w.steer),
+            hub.position.y,
+            z + 0.13 * Math.cos(w.steer),
+          ),
+          V(side * 0.44, 0, 0)
+            .add(rack.position)
             .applyQuaternion(body.quaternion)
-            .add(body.position);
-          arms[j](end, detail || (strut && j < 2) ? end : mount);
-        }
-        const center = V(0, 0.34, z)
+            .add(body.position),
+          0.015,
+        );
+      const center = V(0, 0.34, z)
+        .applyQuaternion(body.quaternion)
+        .add(body.position);
+      if (front ? p.drive !== "RWD" : p.drive !== "FWD")
+        shafts.add(center, hub.position, 0.029);
+      if (detail) return;
+      const strut = front && p.suspension === "strut";
+      const top = V(
+        side * (strut ? 0.58 : 0.47),
+        strut ? 0.82 : 0.69,
+        z - (front ? 0.4 * Math.tan((p.caster * Math.PI) / 180) : 0),
+      )
+        .applyQuaternion(body.quaternion)
+        .add(body.position);
+      const bottom = V(x * 0.81, hub.position.y - 0.065, z);
+      springs.add(bottom, top);
+      dampers.add(bottom, top, 0.032);
+      for (let j = strut ? 2 : 0; j < 4; j++) {
+        const dy = j < 2 ? 0.08 : -0.082;
+        const end = V(x * 0.88, hub.position.y + dy, z);
+        const mount = V(0.44 * side, p.radius + dy, z + (j % 2 ? 0.17 : -0.17))
           .applyQuaternion(body.quaternion)
           .add(body.position);
-        axle(
-          center,
-          (front ? p.drive === "RWD" : p.drive === "FWD")
-            ? center
-            : hub.position,
-        );
-      },
-    );
+        arms.add(end, mount, 0.018);
+      }
+    });
+    for (const batch of links) batch.commit();
   }
   return {
     world,

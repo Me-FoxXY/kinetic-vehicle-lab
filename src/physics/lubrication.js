@@ -1,4 +1,5 @@
 // Lumped full-engine oil circuit. All inventory is in litres; hydraulic work is SI.
+import { dynamic } from "./transient.js";
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export function createOilState(charge = 8) {
   const circuit = Math.min(0.6, charge);
@@ -31,8 +32,17 @@ export function oilCircuit(
       (1 + 0.55 * p.age) *
       (1 - 0.017 * p.contamination),
     density = 850;
+  // Pickup ahead and to the left of centre. Account for the tilted free
+  // surface in the inlet head only, preserving total sump volume.
+  const panArea = p.count === 1 ? 0.018 : 0.075;
+  const depth = (inventory.sumpLitres * 0.001) / panArea;
+  const shift = dynamic(p)
+    ? (0.08 * (inventory.slopeX ?? 0) + 0.055 * (inventory.slopeY ?? 0)) *
+      Math.sqrt(panArea / 0.075)
+    : 0;
+  const localDepth = Math.max(0, Math.min(2 * depth, depth + shift));
   const pickup = clamp(
-    inventory.sumpLitres / (p.count === 1 ? 0.32 : 1.5),
+    (localDepth * panArea * 1000) / (p.count === 1 ? 0.32 : 1.5),
     0,
     1,
   );
@@ -181,6 +191,7 @@ export function oilCircuit(
     filmIndex,
     aeration,
     pickup,
+    localDepth,
     frictionMultiplier:
       1 +
       2.8 * (1 - filmIndex) ** 2 +

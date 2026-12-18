@@ -8,6 +8,8 @@ Each snapshot represents a shared shaft angle. Individual cylinders use the firi
 
 ## Choosing fidelity
 
+**Engine setup → Transient systems → Enable transient physics** selects Engineering fidelity and adds [dynamic combustion, fuel delivery, oil pickup, cooling and turbo models](phase60.md#transient-systems). It starts off to preserve the original reference experiments. Choosing Educational turns the extension off. Record both switches when comparing runs.
+
 Under **Engine setup → Calculation model**, choose the 0.5° engineering setting or the 2° educational setting. The interface label **Two-zone + heat transfer** refers to the fresh and burned gas groups. The engineering solver further splits the burned gas into a core and a wall layer.
 
 | Setting | Gas model | Four-stroke valve motion |
