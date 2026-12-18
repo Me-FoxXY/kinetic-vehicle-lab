@@ -17,6 +17,7 @@ export function profiler(scene, suspend, restore) {
     first,
     intervals,
     calls,
+    gpu,
     timer;
   function finish(reason) {
     if (!worker) return;
@@ -38,6 +39,7 @@ export function profiler(scene, suspend, restore) {
     previous = first = latest = null;
     intervals = [];
     calls = [];
+    gpu = [];
     $("profile-camera").textContent = `${rows.length + 1} / 6 · ${view}`;
     $("profile-meter").value = 0;
     worker.postMessage({
@@ -55,12 +57,13 @@ export function profiler(scene, suspend, restore) {
     });
     worker.postMessage({ type: "active", value: true });
   }
-  function sample(now, info, width, height) {
+  function sample(now, info, width, height, gpuMs) {
     if (!latest || latest.time < 0.5) return;
     first ??= latest;
     if (previous !== null) intervals.push(+(now - previous).toFixed(2));
     previous = now;
     calls.push(info.render.calls);
+    if (Number.isFinite(gpuMs)) gpu.push(+gpuMs.toFixed(3));
     $("profile-meter").value = latest.time;
     if (latest.time < 4) return;
     const elapsed = latest.workerMs - first.workerMs;
@@ -74,6 +77,9 @@ export function profiler(scene, suspend, restore) {
       p50_ms: percentile(intervals, 0.5),
       p95_ms: percentile(intervals, 0.95),
       draws: percentile(calls, 0.5),
+      gpu_samples: gpu.length,
+      gpu_p50_ms: percentile(gpu, 0.5),
+      gpu_p95_ms: percentile(gpu, 0.95),
       worker_Hz: +(
         (1000 * (latest.workerTicks - first.workerTicks)) /
         elapsed

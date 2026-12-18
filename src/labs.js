@@ -205,6 +205,10 @@ export function setupLabs(
        `<label>${["View", "Powertrain", "Test road", "Gearbox", "Drive", "Front suspension", "Surface", "Weather"][i]}<select id="option-${k}">${opts.map((v) => `<option value="${v}">${v === "strut" ? "MacPherson" : v === "wishbone" ? "Double wishbone" : v}</option>`).join("")}</select></label>`,
    )
    .join("")}</div>
+ <details class="settings-group" id="panel-controls"><summary>Doors &amp; bonnet</summary>
+ <p class="hint">Stop with throttle released in Body view. Resume playback to move the hinges. Launch closes the panels.</p>
+ <div class="lab-row"><button data-hinge="left">Left door</button><button data-hinge="bonnet">Bonnet</button><button data-hinge="right">Right door</button></div>
+ <output id="hinge-angles" class="hint"></output></details>
  <details class="settings-group" id="controller-setup"></details>
  <details class="settings-group" id="vehicle-profile"><summary>Performance profile</summary>
  <p class="hint">Six cameras · 4 seconds each · 1× resolution. Your road test pauses during the run.</p>
@@ -291,6 +295,14 @@ export function setupLabs(
         !g && ["Measure", "Replace"].includes(b.dataset.serviceBrake);
   }
   spec();
+  const hinges = [...document.querySelectorAll("[data-hinge]")];
+  for (const b of hinges)
+    b.onclick = () => {
+      if (mode !== "vehicle") show("vehicle");
+      apply({ view: "Body" });
+      post("panel", b.dataset.hinge);
+      $("road-drawer").hidden = false;
+    };
   $("bay-part").onchange = spec;
   $("bay-wheel").onchange = () => {
     if (car) render(car);
@@ -729,6 +741,21 @@ export function setupLabs(
       ev = p.propulsion === "Electric",
       rpm = ev ? Math.abs(pack.rpm) : s.rpm;
     $("bay-note").textContent = s.serviceNote;
+    if (s.panels) {
+      for (const b of hinges) {
+        b.disabled =
+          s.speed > 0.18 ||
+          p.throttle > 0 ||
+          s.locked ||
+          !!(s.trial && !s.trial.complete);
+        b.setAttribute("aria-pressed", String(s.panels[b.dataset.hinge].open));
+      }
+      $("hinge-angles").textContent = hinges
+        .map(
+          (b) => f((s.panels[b.dataset.hinge].angle * 180) / Math.PI, 0) + "°",
+        )
+        .join("    /    ");
+    }
     const depth = w[+$("bay-wheel").value].parts.depth;
     if ($("bay-stack").dataset.depth !== String(depth)) {
       $("bay-stack").dataset.depth = depth;

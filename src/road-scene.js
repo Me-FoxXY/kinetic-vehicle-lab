@@ -13,7 +13,7 @@ function batchRigid(parent) {
   parent.updateWorldMatrix(true, true);
   const inverse = parent.matrixWorld.clone().invert();
   parent.traverse((m) => {
-    if (!m.isMesh) return;
+    if (!m.isMesh || m.isInstancedMesh) return;
     if (!buckets.has(m.material)) buckets.set(m.material, []);
     buckets.get(m.material).push(m);
   });
@@ -149,6 +149,7 @@ export function roadScene(scene) {
   for (const z of [-1.39, 1.29])
     shaft(frame, alloy, 0.022, 0.97, 0, 0.69, z, "x");
   for (const z of [-0.81, 0.7]) box(frame, steel, 0, 0.24, z, 1.04, 0.06, 0.07);
+  batchRigid(frame);
   // Axial clutch stack and parallel shaft gearbox with exposed teeth.
   const clutch = group(unit, 0, 0, 0.56),
     input = group(unit),
@@ -160,6 +161,7 @@ export function roadScene(scene) {
     const a = (i * turn) / 12;
     shaft(clutch, alloy, 0.01, 0.062, 0.15 * Math.sin(a), 0.15 * Math.cos(a));
   }
+  batchRigid(clutch);
   const plates = [];
   for (let i = 0; i < 5; i++)
     plates.push(
@@ -211,6 +213,7 @@ export function roadScene(scene) {
           R * 0.55 * Math.cos((a * turn) / 6),
           R * 0.55 * Math.sin((a * turn) / 6),
         );
+      batchRigid(g);
       pair.push({ g, wheel, edge, R });
     }
     gears.push(pair);

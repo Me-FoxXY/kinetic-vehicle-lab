@@ -9,6 +9,9 @@ export function coachwork(
 ) {
   const shell = group(body),
     road = group(world);
+  const leftDoor = new T.Group(),
+    rightDoor = new T.Group(),
+    bonnet = new T.Group();
   const paint = new T.MeshPhysicalMaterial({
     color: 0x9d1733,
     metalness: 0.47,
@@ -17,7 +20,10 @@ export function coachwork(
     side: T.DoubleSide,
   });
   const glass = new T.MeshPhysicalMaterial({
-    color: 0x142734,
+    color: 0x22384b,
+    transparent: true,
+    opacity: 0.47,
+    depthWrite: false,
     metalness: 0.3,
     roughness: 0.12,
     clearcoat: 1,
@@ -30,7 +36,7 @@ export function coachwork(
   // Loft successive symmetric cross sections, with wheel cutouts along the sills.
   function loft(parent, material, sections, profile) {
     const xyz = [],
-      indices = [],
+      groups = new Map(),
       cols = profile(sections[0]).length;
     sections.forEach((s, i) => {
       const points = profile(s);
@@ -38,14 +44,33 @@ export function coachwork(
         xyz.push(x, y, s[0]);
         if (!i || !j) return;
         const a = i * cols + j;
-        indices.push(a - cols - 1, a - cols, a, a - cols - 1, a, a - 1);
+        const middle = (sections[i - 1][0] + s[0]) / 2;
+        let owner = parent;
+        if (material === paint) {
+          if (middle >= 0.89 && (j === 5 || j === 6)) owner = bonnet;
+          if (middle >= -0.77 && middle < 0.81) {
+            if (j <= 3) owner = rightDoor;
+            if (j >= 8) owner = leftDoor;
+          }
+          // Open the cabin between the bulkheads.
+          if (middle > -0.78 && middle < 0.81 && j >= 4 && j <= 7) return;
+        } else if (middle > -0.78 && middle < 0.72) {
+          if (j === 1) owner = rightDoor;
+          if (j === 6) owner = leftDoor;
+        }
+        if (!groups.has(owner)) groups.set(owner, []);
+        groups
+          .get(owner)
+          .push(a - cols - 1, a - cols, a, a - cols - 1, a, a - 1);
       });
     });
-    const g = new T.BufferGeometry();
-    g.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
-    g.setIndex(indices);
-    g.computeVertexNormals();
-    solid(parent, g, material);
+    for (const [owner, indices] of groups) {
+      const g = new T.BufferGeometry();
+      g.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
+      g.setIndex(indices);
+      g.computeVertexNormals();
+      solid(owner, g, material);
+    }
   }
   const stations = [
     [-2.14, 0.77, 0.65],
@@ -53,8 +78,11 @@ export function coachwork(
     [-1.78, 0.925, 0.81],
     [-1.42, 0.94, 0.85],
     [-1.06, 0.93, 0.84],
+    [-0.77, 0.904, 0.816],
     [-0.6, 0.89, 0.8],
     [0.5, 0.88, 0.78],
+    [0.81, 0.899, 0.792],
+    [0.89, 0.904, 0.795],
     [1, 0.91, 0.8],
     [1.38, 0.94, 0.77],
     [1.74, 0.922, 0.72],
@@ -78,7 +106,7 @@ export function coachwork(
       [w - 0.036, y],
       [w, Math.max(y, h - 0.14)],
       [w - 0.04, Math.max(y, h - 0.045)],
-      [0.76 * w, h],
+      [0.79, h],
       [0.57 * w, h + 0.012],
     ];
     return [
@@ -132,40 +160,41 @@ export function coachwork(
         vec(s * a[0], a[1], a[2]),
         vec(s * b[0], b[1], b[2]),
       );
+    const door = side === 1 ? leftDoor : rightDoor;
     // Door shut lines follow the sill and shoulder stations.
     for (const z of [-0.77, 0.81]) {
       const a = vec(s * 0.87, 0.22, z),
         b = vec(s * 0.909, 0.66, z);
-      link(shell, graphite, 0.005, a, b);
-      link(shell, graphite, 0.005, b, vec(s * 0.842, 0.796, z - 0.03));
+      link(door, graphite, 0.005, a, b);
+      link(door, graphite, 0.005, b, vec(s * 0.842, 0.796, z - 0.03));
     }
     link(
-      shell,
+      door,
       graphite,
       0.005,
       vec(s * 0.86, 0.225, -0.77),
       vec(s * 0.86, 0.225, 0.81),
     );
     link(
-      shell,
+      door,
       graphite,
       0.028,
       vec(s * 0.77, 0.832, 0.54),
       vec(s * 0.965, 0.961, 0.57),
     );
-    box(shell, paint, s * 0.962, 0.976, 0.57, 0.232, 0.101, 0.134, 0.038);
-    box(shell, stripe, s * 0.962, 0.976, 0.498, 0.209, 0.088, 0.028, 0.026);
-    box(shell, alloy, s * 0.962, 0.978, 0.479, 0.183, 0.068, 0.012, 0.022);
-    box(shell, lamp, s * 0.995, 0.977, 0.637, 0.135, 0.01, 0.013);
+    box(door, paint, s * 0.962, 0.976, 0.57, 0.232, 0.101, 0.134, 0.038);
+    box(door, stripe, s * 0.962, 0.976, 0.498, 0.209, 0.088, 0.028, 0.026);
+    box(door, alloy, s * 0.962, 0.978, 0.479, 0.183, 0.068, 0.012, 0.022);
+    box(door, lamp, s * 0.995, 0.977, 0.637, 0.135, 0.01, 0.013);
     // Joint around the bonnet and the louvred air outlets.
     let previous;
     for (const [z, w, h] of stations.filter((a) => a[0] >= 1)) {
       const point = vec(s * w * 0.59, h + 0.012, z);
-      if (previous) link(shell, graphite, 0.004, previous, point);
+      if (previous) link(bonnet, graphite, 0.004, previous, point);
       previous = point;
     }
     const duct = box(
-      shell,
+      bonnet,
       graphite,
       s * 0.325,
       0.795,
@@ -178,7 +207,7 @@ export function coachwork(
     duct.rotation.x = 0.077;
     for (let k = 0; k < 5; k++)
       box(
-        shell,
+        bonnet,
         stripe,
         s * 0.325,
         0.807 - 0.0034 * k,
@@ -208,7 +237,62 @@ export function coachwork(
       ring(shell, lamp, 0.032, 0.005, s * x, 0.465, 2.186);
     }
     box(shell, stripe, s * 0.866, 0.18, 0, 0.104, 0.085, 1.92, 0.035);
-    box(shell, alloy, s * 0.904, 0.69, -0.44, 0.02, 0.029, 0.155);
+    box(door, alloy, s * 0.898, 0.686, -0.44, 0.03, 0.029, 0.155, 0.008);
+    box(door, graphite, s * 0.81, 0.537, 0.02, 0.067, 0.43, 1.47, 0.032);
+    box(door, stripe, s * 0.764, 0.55, 0.04, 0.075, 0.055, 0.65, 0.023);
+    box(door, alloy, s * 0.756, 0.663, 0.23, 0.035, 0.022, 0.16, 0.009);
+    box(door, paint, s * 0.829, 0.757, 0.02, 0.089, 0.07, 1.55, 0.03);
+    // Bucket seats, contrast bolsters and harness slots.
+    const cx = s * 0.357;
+    box(shell, rubber, cx, 0.36, -0.19, 0.52, 0.15, 0.55, 0.065);
+    box(shell, rubber, cx, 0.676, -0.456, 0.51, 0.61, 0.134, 0.06).rotation.x =
+      -0.17;
+    box(shell, stripe, cx, 1.004, -0.541, 0.312, 0.19, 0.14, 0.06);
+    for (const edge of [-1, 1]) {
+      box(
+        shell,
+        graphite,
+        cx + edge * 0.218,
+        0.639,
+        -0.39,
+        0.09,
+        0.52,
+        0.18,
+        0.044,
+      ).rotation.x = -0.17;
+      box(
+        shell,
+        paint,
+        cx + edge * 0.17,
+        0.69,
+        -0.379,
+        0.022,
+        0.431,
+        0.024,
+        0.009,
+      ).rotation.x = -0.17;
+      box(
+        shell,
+        alloy,
+        cx + edge * 0.089,
+        0.89,
+        -0.414,
+        0.105,
+        0.042,
+        0.035,
+        0.015,
+      );
+    }
+    box(shell, graphite, s * 0.44, 0.196, 0.02, 0.102, 0.069, 3.48, 0.025);
+    for (let n = 0; n < 6; n++)
+      box(shell, alloy, s * 0.35, 0.158, -0.65 + n * 0.21, 0.45, 0.018, 0.033);
+    link(
+      shell,
+      alloy,
+      0.04,
+      vec(s * 0.27, 0.172, -1.92),
+      vec(s * 0.27, 0.172, 1.28),
+    );
     box(shell, graphite, s * 0.625, 0.52, 2.115, 0.406, 0.137, 0.093, 0.038);
     box(shell, lamp, s * 0.62, 0.54, 2.169, 0.365, 0.031, 0.023);
     box(shell, lamp, s * 0.78, 0.482, 2.166, 0.029, 0.122, 0.018);
@@ -263,18 +347,143 @@ export function coachwork(
     );
     bore.rotation.x = Math.PI / 2;
   }
-  for (const z of [-1.36, 1.36]) {
-    const well = solid(
-      shell,
-      new T.CylinderGeometry(0.359, 0.359, 1.11, 44),
-      rubber,
-      0,
-      0.36,
-      z,
+  // Separate wheel tubs leave the engine bay and boot clear.
+  for (const side of [-1, 1]) {
+    for (const z of [-1.36, 1.36]) {
+      solid(
+        shell,
+        new T.CylinderGeometry(0.368, 0.368, 0.19, 44),
+        rubber,
+        side * 0.61,
+        0.36,
+        z,
+      ).rotation.z = Math.PI / 2;
+    }
+    const door = side === 1 ? leftDoor : rightDoor;
+    link(
+      door,
+      stripe,
+      0.013,
+      vec(side * 0.69, 1.185, -0.78),
+      vec(side * 0.68, 1.248, -0.49),
     );
-    well.rotation.z = Math.PI / 2;
+    link(
+      door,
+      stripe,
+      0.013,
+      vec(side * 0.68, 1.248, -0.49),
+      vec(side * 0.67, 1.243, 0.13),
+    );
+    link(
+      door,
+      stripe,
+      0.013,
+      vec(side * 0.67, 1.243, 0.13),
+      vec(side * 0.75, 0.858, 0.72),
+    );
+    // Strut towers and captive nuts.
+    const cx = side * 0.464;
+    for (const [r, h, y, material] of [
+      [0.096, 0.18, 0.525, graphite],
+      [0.077, 0.026, 0.623, alloy],
+      [0.044, 0.04, 0.641, stripe],
+    ])
+      solid(shell, new T.CylinderGeometry(r, r, h, 24), material, cx, y, 1.34);
+    for (let j = 0; j < 3; j++)
+      solid(
+        shell,
+        new T.CylinderGeometry(0.009, 0.009, 0.02, 6),
+        alloy,
+        cx + 0.059 * Math.cos(2.094 * j),
+        0.645,
+        1.34 + 0.059 * Math.sin(2.094 * j),
+      );
+    link(
+      shell,
+      alloy,
+      0.016,
+      vec(cx, 0.633, 1.3),
+      vec(0.28 * side, 0.682, 0.91),
+    );
+    box(shell, graphite, cx, 0.395, 1.41, 0.098, 0.085, 1.18, 0.01);
+    box(shell, rubber, side * 0.38, 0.51, 1.745, 0.195, 0.189, 0.248, 0.023);
+    box(
+      shell,
+      side === 1 ? alloy : red,
+      side * 0.38,
+      0.612,
+      1.745,
+      0.169,
+      0.02,
+      0.224,
+      0.008,
+    );
+    link(
+      shell,
+      rubber,
+      0.023,
+      vec(0.28 * side, 0.49, 1.74),
+      vec(0.17 * side, 0.45, 1.52),
+    );
+    box(shell, graphite, 0.56 * side, 0.61, -0.405, 0.05, 0.055, 0.32, 0.01);
   }
+  box(shell, graphite, 0, 0.303, 1.39, 1.03, 0.04, 1.04, 0.01);
+  box(shell, graphite, 0, 0.444, 1.944, 1.027, 0.236, 0.044, 0.018);
+  for (let n = 0; n < 22; n++)
+    box(shell, alloy, -0.464 + 0.044 * n, 0.45, 1.917, 0.008, 0.19, 0.009);
+  link(shell, graphite, 0.024, vec(-0.48, 0.583, 1.91), vec(0.48, 0.583, 1.91));
+  box(shell, graphite, 0, 0.28, -0.03, 1.55, 0.1, 1.72, 0.03);
+  box(shell, graphite, 0, 0.667, 0.573, 1.586, 0.242, 0.37, 0.068);
+  box(shell, rubber, 0, 0.419, -0.012, 0.193, 0.237, 1.124, 0.05);
+  box(shell, stripe, 0, 0.627, -0.798, 1.52, 0.426, 0.072, 0.022);
+  box(shell, stripe, 0, 0.615, 0.834, 1.52, 0.443, 0.08, 0.022);
+  ring(shell, rubber, 0.166, 0.02, 0.357, 0.796, 0.221);
+  for (const angle of [0, 2.1, 4.2])
+    link(
+      shell,
+      alloy,
+      0.012,
+      vec(0.357, 0.796, 0.221),
+      vec(
+        0.357 + 0.163 * Math.cos(angle),
+        0.796 + 0.163 * Math.sin(angle),
+        0.221,
+      ),
+    );
+  box(shell, stripe, 0.357, 0.796, 0.221, 0.124, 0.11, 0.07, 0.035);
+  box(shell, alloy, 0, 0.592, 0.082, 0.04, 0.154, 0.04, 0.016);
+  box(shell, graphite, 0, 0.682, 0.082, 0.074, 0.064, 0.07, 0.026);
+  // Inner stiffeners and a latch on the bonnet underside.
+  for (const side of [-1, 1]) {
+    link(
+      bonnet,
+      graphite,
+      0.015,
+      vec(side * 0.4, 0.762, 0.94),
+      vec(-side * 0.4, 0.557, 2.02),
+    );
+    box(shell, graphite, side * 0.58, 0.644, 1.18, 0.16, 0.142, 0.49, 0.04);
+  }
+
+  box(bonnet, alloy, 0, 0.54, 2.068, 0.14, 0.035, 0.043);
   batchRigid(shell);
+  function hinge(name, part, x, y, z) {
+    batchRigid(part);
+    const pivot = group(shell, x, y, z);
+    pivot.name = name;
+    part.position.set(-x, -y, -z);
+    pivot.add(part);
+    return pivot;
+  }
+  const leftPivot = hinge("Left door", leftDoor, 0.845, 0.63, 0.81);
+  const rightPivot = hinge("Right door", rightDoor, -0.845, 0.63, 0.81);
+  const hoodPivot = hinge("Bonnet", bonnet, 0, 0.8, 0.89);
+  const battery = group(shell);
+  box(battery, graphite, 0, 0.458, 1.38, 0.614, 0.243, 0.55, 0.052);
+  box(battery, alloy, 0, 0.579, 1.38, 0.558, 0.03, 0.443, 0.015);
+  for (let i = -4; i <= 4; i++)
+    box(battery, stripe, i * 0.042, 0.601, 1.384, 0.012, 0.014, 0.31);
+  batchRigid(battery);
   const cockpitView = makeCockpit(
     body,
     box,
@@ -359,6 +568,11 @@ export function coachwork(
     const p = s.p;
     const cockpit = p.view === "Cockpit";
     shell.visible = p.view === "Body" || p.view === "Chase";
+    battery.visible =
+      p.propulsion === "Electric" && s.panels?.bonnet.angle > 0.01;
+    leftPivot.rotation.y = -(s.panels?.left.angle ?? 0);
+    rightPivot.rotation.y = s.panels?.right.angle ?? 0;
+    hoodPivot.rotation.x = -(s.panels?.bonnet.angle ?? 0);
     shell.scale.set(p.track / 1.64, 1, p.wheelbase / 2.72);
     shell.position.z = p.wheelbase * (0.5 - p.front / 100);
     tail.color.setHex(p.brake > 0 ? 0xff5665 : 0xc71430);
