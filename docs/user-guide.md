@@ -24,6 +24,8 @@ Click the viewport before using shortcuts if a text field or selector has focus.
 
 ## Workspace controls
 
+The sliders beside **Live Engine State** open the panel editor. Change any of the three quick inspection slots, set compact spacing or hide the Engineering trend. Choose a signal above the graph. The numbers below it are the sample range and elapsed simulation time. **Vehicle → Trend** offers a separate signal selection. See [custom dashboards](phase60.md#custom-dashboards).
+
 Use the dropdown on the left, or **Views** on a phone. **Beginner** shows a short walkthrough and fewer controls. **Engineering** restores the full instruments. **Workshop** opens the part inspector. These are interface layouts. Changing them preserves the simulation state and solver fidelity.
 
 Drag either panel by its dotted grip on desktop. Use the minus and plus buttons to collapse or expand it. The browser remembers panel positions and collapsed states separately per layout. Instrument visibility choices apply across layouts. Use **Explore → Customize panels → Restore defaults** to reset positions. Phones use drawers to keep the engine in view. **Burn**, **Oil** and **Loads** jump to the corresponding engine overlays.
@@ -33,6 +35,8 @@ In **Engineering data**, choose a category and filter the readings by name. Try 
 Use the sliders icon beside **Live engine state** or search for **Customize panels**. Hide individual instruments, camera presets or the timeline, and turn on compact spacing. Preferences are saved in this browser. **Restore defaults** puts every section back. The phone system menu groups mechanical parts, gas exchange, combustion, fluids and diagnostics.
 
 ## Engine experiments
+
+For a step-by-step comparison of injector timing, sump pickup and airflow, start with [transient systems](phase60.md#transient-systems).
 
 1. Open **Engine setup**. **Cold soak** resets fluids, wear and temperatures at the selected ambient setting, closes the throttle, removes load and selects free running at 1×. Fault settings are retained. Press **Start** to watch cranking and idle capture. **Stop** halts the engine immediately. Restarting from governed mode selects unloaded idle at 1× and retains temperatures and wear. Free-running restarts preserve your throttle and load. **Reset** restores the warm, governed baseline at 0.02×.
 2. Choose **Combustion**, select a cylinder and seek to **Injection**, **Spark**, **Burn** or **Exhaust**. Burn targets 50% progress. **Engineering data** includes pressure, temperature, burn and heat release traces, flows and an energy budget. CSV exports one cylinder cycle with SI values and crank angles in degrees. The grid can miss short pulses. Event buttons use continuous timing.

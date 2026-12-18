@@ -18,6 +18,8 @@ flowchart LR
 
 ## Engine bench
 
+[Transient physics](phase60.md#transient-systems) adds [pulse integration](../src/physics/injector.js), [sump and turbo state](../src/physics/transient.js) and cycle variation. With variation enabled, a cycle wrap also triggers a new map. The base cadence below applies with the switch off.
+
 [main.js](../src/main.js) sends `{ type, value }` messages to [worker.js](../src/physics/worker.js). The worker owns one [EngineRun](../src/physics/runtime.js). Examples include `config` for parameter changes, `select` for the cylinder or face, `seek` for a paused shaft angle, `scale` for playback speed and `service` for workshop operations.
 
 1. The worker targets 60 updates per second. It caps elapsed wall time at 0.1 s per update and multiplies by the requested time scale, bounded to 0.005–1. Under load, simulated time can fall behind wall time.
@@ -42,6 +44,8 @@ node --input-type=module -e "import {EngineRun} from './src/physics/runtime.js';
 - **Analysis** uses an independent [worker](../src/physics/analysis-worker.js). The [panel](../src/analysis-panel.js) supplies `{ seed, options }`. The [study functions](../src/physics/analysis.js) report progress, then the worker returns a result or an error. Switching workspaces cancels a pending study.
 
 ## Road rendering
+
+[Panel actuators](../src/physics/panels.js) live on the vehicle and advance with worker time. The body mesh reads radians from the snapshot. [Live graphs](../src/trend.js) keep at most 120 published readings per workspace and use simulation timestamps. [WebGL queries](../src/gpu-timer.js) run during camera profiles only and discard stale results on a clock disjoint or view change.
 
 The Body, Chase and Cockpit views skip posing the concealed engine and drawing the internal gearbox. Chassis, Cutaway, Exploded and Drivetrain still use the detailed assembly. The renderer combines rigid parts of the body and rims by material while retaining separate transforms for each moving wheel and brake. Roadside posts share three instance batches. These optimizations leave road integration and recording active. The [Vehicle telemetry panel](../src/vehicle-panel.js) updates readings in place.
 

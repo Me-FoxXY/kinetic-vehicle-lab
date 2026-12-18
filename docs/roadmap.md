@@ -1,5 +1,7 @@
 # Release checks for phases 46–50
 
+These measurements describe the phase 50 baseline. See [phases 51–60](phase60.md) for the subsequent release and camera results.
+
 [Project](../README.md) / [Documentation](README.md) / [Phase index](README.md#phase-index)
 
 The Vehicle workspace now includes [four new handling tests](road-tests.md#handling-tests), [saved runs and overlays](road-tests.md#saved-runs), [driveline heat and wear](road-tests.md#driveline-durability) and [sensor checks](road-tests.md#sensor-validation). Follow the [80 km/h dry and rain comparison](road-tests.md#reproduce-the-braking-comparison) for a reproducible example with two sensor files.

@@ -15,6 +15,8 @@ Open **Vehicle**. Select a camera and a course from the dashboard. **Vehicle set
 
 The export includes drawing-buffer dimensions, sampled frames, counts of resident geometries and textures, and the approximate JavaScript heap in MiB when the browser exposes it. Heap values can include other activity in the same browser process. These counters do not measure GPU memory. Compare repeated runs with matching viewport, browser, power mode and hardware, and keep the sample counts with the percentiles.
 
+The profile CSV also reports valid GPU timer samples and their median and 95th percentile in milliseconds. Unsupported timers yield zero samples and empty percentiles. See the [latest camera measurements](phase60.md#verification).
+
 ### Example measurements
 
 These [desktop](examples/profile-desktop.csv) and [phone-sized viewport](examples/profile-mobile-emulation.csv) exports come from sequential runs of the production build in headless Chrome 159.0.8154.58 on the same Windows computer. The browser windows were 1366 × 820 and 390 × 844. The drawing buffers were smaller because the app reserves space for controls. The second run emulates window size only. A physical phone comparison is still pending.
@@ -31,6 +33,8 @@ These [desktop](examples/profile-desktop.csv) and [phone-sized viewport](example
 All twelve samples recorded 62.5 worker updates per second. Body and Chase were the lightest exterior views in the desktop run. Chassis, Cutaway and Exploded draw internal parts. For hardware comparisons, repeat the same route on each device and retain at least three exports per device to check variability.
 
 ## Body and cockpit
+
+Use [Doors & bonnet](phase60.md#vehicle-access) in Vehicle setup to inspect a stationary car. The solver tracks three independent hinge angles. The Body camera reveals the engine or electric enclosure when the bonnet opens.
 
 ![Instrument cluster, steering and rear view on a banked bend](cockpit.png)
 

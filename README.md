@@ -4,6 +4,8 @@
 
 # Kinetic Vehicle Lab
 
+[**v0.2.0**](docs/phase60.md) · [Simulator checks](https://github.com/Me-FoxXY/kinetic-vehicle-lab/actions/workflows/checks.yml) · [Branches](https://github.com/Me-FoxXY/kinetic-vehicle-lab/branches) · [Contributing](CONTRIBUTING.md)
+
 Inspect a firing engine, measure its output on a dynamometer and drive the resulting powertrain in a browser. Choose from **21 engine configurations** and follow the energy from fuel injection and ignition to wheel torque and vehicle motion.
 
 [Quick start](#quick-start) · [User guide](docs/user-guide.md) · [Engineering models](docs/engine.md) · [All documentation](docs/README.md)
@@ -31,6 +33,16 @@ On Windows, you can double-click **Start Simulator.cmd** after cloning. It insta
 2. Press **3** for a cutaway. Open the **Burn** overlay and select cylinder 1.
 3. Choose **Burn** on the [combustion timeline](docs/user-guide.md#combustion-timeline) to pause at 50% burn progress. Drag across the 720° cycle to compare injection, spark, combustion and exhaust.
 4. Open **Engineering data**. Compare the crank angles of peak heat release and peak cylinder pressure. Export the cylinder cycle as CSV to inspect the samples.
+
+## New in phases 51–60
+
+- **Customize the instruments.** Open the sliders beside Live Engine State to choose three inspection shortcuts. Plot cylinder pressure, oil film or fuel flow as the engine runs.
+- **Try transient physics.** Under **Engine setup → Transient systems**, enable the extended solver. Change a needle ramp or sump baffle setting and inspect **Engineering data**. Choose turbocharging to observe rotor speed, pressure losses and compressor limits.
+- **Inspect a parked car.** Choose **Vehicle → Vehicle setup → Doors & bonnet** with the throttle released. Open each panel independently, then switch to **Trend** to monitor the next drive.
+
+Read the [phase 60 guide and measured results](docs/phase60.md) for the default settings, model assumptions and performance trade-offs.
+
+![Vehicle with both doors open and the V12 visible under the raised bonnet](docs/vehicle-access.png)
 
 ## Vehicle tests and diagnostics
 
@@ -77,8 +89,8 @@ See [engine fidelity and limits](docs/engine.md), [vehicle dynamics](docs/vehicl
 | --- | --- |
 | `npm test` | Run the Node.js test suite. |
 | `npm run test:ui` | Exercise the interface in installed Chrome or [configure Edge](docs/setup.md#browser-tests). |
-| `npm run test:release` | Build the app and exercise driving, brake service, replay, saved runs, validation and downloads. |
+| `npm run test:release` | Build the app and exercise dashboards, transient physics, panels, driving, brake service, replay, saved runs, validation and downloads. |
 | `npm run build` | Generate the static app in `dist/`. |
 | `npm run preview` | Serve the current build locally. |
 
-[Release checks and browser results](docs/roadmap.md) · [Developer guide](docs/architecture.md) · [Documentation and phase index](docs/README.md) · [Engineering references](docs/references.md)
+[Release checks and browser results](docs/phase60.md#verification) · [Developer guide](docs/architecture.md) · [Documentation and phase index](docs/README.md) · [Engineering references](docs/references.md)

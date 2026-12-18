@@ -6,6 +6,7 @@
 
 | I want to… | Guide |
 | --- | --- |
+| Explore the latest release and performance data | [Studio and transient systems](phase60.md) |
 | Run the app on a computer or phone | [Setup and troubleshooting](setup.md) |
 | Find a control, use a cutaway or save a setup | [Using the simulator](user-guide.md) |
 | Compare layouts, firing orders and displacements | [Engine family table](user-guide.md#engine-families) |
@@ -24,11 +25,11 @@
 - **Dynamometer calibration** — [import eight synthetic V12 readings](analysis.md#try-a-calibration-file) and compare fit and check errors.
 - **Road testing** — [drive a course](vehicle.md#driving), then export the [wheel and road measurements](analysis.md#choosing-an-export).
 
-[Release checks](roadmap.md) include the tested browsers, performance results, reproduction steps and outstanding physical checks.
+[Phase 60 checks](phase60.md#verification) and [phase 50 results](roadmap.md) include the tested browsers, performance results, reproduction steps and outstanding physical checks.
 
 ## Phase index
 
-The guides group the first 50 development phases by topic. Use this table to find a phase by number.
+The guides group the first 60 development phases by topic. Use this table to find a phase by number.
 
 | Phase | Topic |
 | --- | --- |
@@ -82,3 +83,13 @@ The guides group the first 50 development phases by topic. Use this table to fin
 | 48 | [Driveline durability](road-tests.md#driveline-durability) |
 | 49 | [Sensor validation](road-tests.md#sensor-validation) |
 | 50 | [Release checks and browser results](roadmap.md) |
+| 51 | [Custom dashboards](phase60.md#custom-dashboards) |
+| 52 | [Materials and lighting](phase60.md#materials-and-lighting) |
+| 53 | [Engine detail](phase60.md#engine-detail) |
+| 54 | [Vehicle access](phase60.md#vehicle-access) |
+| 55 | [Rendering and profiling](phase60.md#rendering-and-profiling) |
+| 56 | [Combustion phasing](phase60.md#combustion-phasing) |
+| 57 | [Fuel delivery](phase60.md#fuel-delivery) |
+| 58 | [Oil supply under acceleration](phase60.md#oil-supply-under-acceleration) |
+| 59 | [Cooling and hot spots](phase60.md#cooling-and-hot-spots) |
+| 60 | [Turbo dynamics](phase60.md#turbo-dynamics) |
