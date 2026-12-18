@@ -1,6 +1,17 @@
+import { dynamic, stage, steadyStage } from "./transient.js";
 import { readTable } from "./ecu.js";
 const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
 export const equipment = {
+  transient: 0,
+  variation: 4,
+  needleMs: 0.24,
+  railDrop: 10,
+  baffles: 50,
+  benchG: 0,
+  fanOn: 96,
+  ramSpeed: 0,
+  rotorInertia: 18,
+  coreDrop: 4,
   turbulence: 100,
   chargeScale: 100,
   pickupRestriction: 0,
@@ -36,6 +47,16 @@ export const equipment = {
   coolantLeak: 0,
 };
 export const equipmentLimits = {
+  transient: [0, 1],
+  variation: [0, 15],
+  needleMs: [0.05, 1],
+  railDrop: [0, 30],
+  baffles: [0, 100],
+  benchG: [-1.5, 1.5],
+  fanOn: [75, 115],
+  ramSpeed: [0, 200],
+  rotorInertia: [5, 60],
+  coreDrop: [0, 15],
   turbulence: [30, 180],
   chargeScale: [65, 125],
   pickupRestriction: [0, 95],
@@ -105,8 +126,22 @@ export function equipmentState(run) {
     !run.stopped
       ? Math.min(command, possible * fraction)
       : 0;
+  const mapped = turbo && dynamic(p) && rpm > 0;
+  const available = target > 0 ? turbine * fraction : 0;
+  const speed = Math.min(
+    1,
+    (Math.sqrt((2 * (run.rotorEnergy ?? 0)) / (p.rotorInertia * 1e-6)) * 30) /
+      Math.PI /
+      170000,
+  );
+  const compressor = mapped
+    ? run.steady
+      ? steadyStage(p, flow, command, available)
+      : stage(p, flow, command, available, speed)
+    : null;
   const boost =
-    rpm <= 0
+    compressor?.boost ??
+    (rpm <= 0
       ? 0
       : turbo
         ? run.steady
@@ -116,8 +151,9 @@ export function equipmentState(run) {
           ? clamp(p.boostTarget + map("boostMap"), 0, 140) *
             load *
             clamp(rpm / 2600, 0, 1)
-          : 0;
-  const rise = (temp * ((1 + boost / ambient) ** (2 / 7) - 1)) / 0.72;
+          : 0);
+  const rise =
+    compressor?.rise ?? (temp * ((1 + boost / ambient) ** (2 / 7) - 1)) / 0.72;
   const chargeTemp = p.intakeTemp + rise * (1 - p.intercooler / 100);
   const exhaustP = p.backpressure + (turbo ? boost * 0.75 : 0);
   const fuelTrim = p.ecu
@@ -180,7 +216,10 @@ export function equipmentState(run) {
     fuelTrim,
     correction,
     dieselAdvance: clamp(p.dieselAdvance + correction, 8, 32),
-    rotorRPM,
+    rotorRPM: compressor?.rotorRPM ?? rotorRPM,
+    compressor,
+    flow,
+    turbine: available,
     target,
     boost,
     rise,

@@ -36,6 +36,15 @@ const parts = [
   "Accessory drive",
 ];
 const settings = [
+  ["variation", "Cycle variation", 0, 15, 1, "%"],
+  ["needleMs", "Needle ramp", 0.05, 1, 0.01, "ms"],
+  ["railDrop", "Rail droop per 100 mg", 0, 30, 1, "%"],
+  ["baffles", "Sump baffling", 0, 100, 5, "%"],
+  ["benchG", "Bench acceleration", -1.5, 1.5, 0.05, "g"],
+  ["fanOn", "Fan switch", 75, 115, 1, "°C"],
+  ["ramSpeed", "Bench airflow", 0, 200, 5, "km/h"],
+  ["rotorInertia", "Turbo inertia", 5, 60, 1, "µkg·m²"],
+  ["coreDrop", "Intercooler loss", 0, 15, 0.5, "kPa"],
   ["shellShare", "Burned mass near wall", 0, 35, 1, "%"],
   ["nozzleScale", "Initial droplet size scale", 60, 180, 5, "%"],
   ["springRate", "Valve spring rate", 18, 60, 1, "N/mm"],
@@ -135,6 +144,10 @@ const settingGroups = [
   ["Start, idle & load", "ambientTemp starterTorque idleTarget inertia load"],
   ["Cylinder balance", "trimCylinder trimFuel trimSpark"],
   [
+    "Transient systems",
+    "variation needleMs railDrop baffles benchG fanOn ramSpeed rotorInertia coreDrop",
+  ],
+  [
     "Fuel & ignition",
     "afr octane wallWetting spark sparkEnergy sparkDuration injectorFlow fuelPressure injectionStart burnDuration fuelLhv",
   ],
@@ -167,7 +180,7 @@ const settingGroups = [
 const groupedSettings = settingGroups
   .map(
     ([title, ids], index) =>
-      `<details class="settings-group" ><summary>${title}</summary>${index === 1 ? '<label class="fuel-switch"><input type="checkbox" id="misfire"> Disable spark on test cylinder</label><p class="hint">Only this cylinder receives the corrections. Selecting another test cylinder moves the adjustments.</p>' : ""}${ids
+      `<details class="settings-group" ><summary>${title}</summary>${index === 2 ? '<label class="fuel-switch"><input id="transient" type="checkbox"> Enable transient physics</label><p class="hint">Uses engineering fidelity. Vehicle motion replaces bench acceleration and airflow. Choose Turbo for the rotor model.</p>' : ""}${index === 1 ? '<label class="fuel-switch"><input type="checkbox" id="misfire"> Disable spark on test cylinder</label><p class="hint">Only this cylinder receives the corrections. Selecting another test cylinder moves the adjustments.</p>' : ""}${ids
         .split(" ")
         .map((id) => range(settings.find((s) => s[0] === id)))
         .join("")}</details>`,
@@ -497,9 +510,20 @@ function updateMode() {
     ? "Speed follows torque, inertia and load. Close the throttle for idle control."
     : "The dynamometer holds the requested speed.";
 }
+$("transient").onchange = () => {
+  const enable = $("transient").checked;
+  if (enable) $("fidelity").value = "engineering";
+  send(
+    "config",
+    enable ? { transient: 1, fidelity: "engineering" } : { transient: 0 },
+  );
+};
 for (const id of ["mode", "fidelity"])
   $(id).onchange = () => {
-    send("config", { [id]: $(id).value });
+    if (id === "fidelity" && $(id).value === "educational") {
+      $("transient").checked = false;
+      send("config", { fidelity: "educational", transient: 0 });
+    } else send("config", { [id]: $(id).value });
     updateMode();
   };
 $("fuel-enabled").onchange = () =>
@@ -643,6 +667,7 @@ function loadEngine(cfg) {
   $("ecu").checked = !!p.ecu;
   $("mode").value = p.mode;
   $("fidelity").value = p.fidelity;
+  $("transient").checked = Boolean(p.transient);
   $("speed").value = "0.02";
   selectedCylinder = 1;
   document.querySelector(".firing-order").dataset.family = "";
@@ -917,7 +942,76 @@ function updateUI() {
         `<div style="--energy:${100 * Math.min(1, Math.abs(v) / Math.max(1, m.fuelPower))}%"><dt>${k}</dt><dd>${fmt(v / 1000, 2)} kW</dd></div>`,
     )
     .join("");
+  const stage = s.systems.stage;
   const rows = [
+    ...(s.config.transient
+      ? [
+          [
+            "Cycle / charge motion",
+            s.systems.cycleNumber + " · " + fmt(s.systems.cycleFactor, 3) + "×",
+          ],
+          [
+            "Needle lift / Δp",
+            fmt(c.needle * 100, 1) + "% / " + fmt(c.pressureDrop, 1) + " bar",
+          ],
+          ["Spray reach · free", fmt(c.penetration * 1000, 2) + " mm"],
+          [
+            "Pickup head / supply",
+            fmt(s.oil.localDepth * 1000, 1) +
+              " mm / " +
+              fmt(s.oil.pickup * 100, 1) +
+              "%",
+          ],
+          [
+            "Fan / air speed",
+            fmt(100 * s.cooling.fan, 0) +
+              "% / " +
+              fmt(s.cooling.ram, 1) +
+              " m/s",
+          ],
+          ["Head bridge", fmt(s.cooling.bridge - 273.15, 1) + " °C"],
+          ...(stage
+            ? [
+                [
+                  "Shaft / stored energy",
+                  fmt(stage.rotorRPM, 0) +
+                    " RPM / " +
+                    fmt(stage.shaftJ ?? 0, 1) +
+                    " J",
+                ],
+                [
+                  "Compressor ratio / η",
+                  fmt(stage.ratio, 2) +
+                    " / " +
+                    fmt(100 * stage.efficiency, 1) +
+                    "%",
+                ],
+                [
+                  "Map region",
+                  stage.margin < 0
+                    ? "Surge risk"
+                    : stage.choke
+                      ? "Choke"
+                      : "Within map",
+                ],
+                [
+                  "Cooler loss / bypass",
+                  fmt(stage.drop, 2) +
+                    " kPa / " +
+                    fmt(100 * stage.gate, 1) +
+                    "%",
+                ],
+                [
+                  "Turbine / compressor",
+                  fmt(stage.turbineW / 1000, 2) +
+                    " / " +
+                    fmt(stage.compressorW / 1000, 2) +
+                    " kW",
+                ],
+              ]
+            : []),
+        ]
+      : []),
     ...(s.config.fidelity === "engineering"
       ? [
           [

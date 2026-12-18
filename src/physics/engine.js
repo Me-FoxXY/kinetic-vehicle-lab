@@ -1,3 +1,4 @@
+import { dynamic } from "./transient.js";
 import { actualLift, follower } from "./mechanics.js";
 import { frontGeometry } from "./flame-front.js";
 import {
@@ -593,6 +594,9 @@ export function solveCycle(
       burned: heat > 0 ? progressAt(combustion, angle) : 0,
       heatReleaseRate: heatReleasePerDegree * rpm * 6,
       heatReleasePerDegree,
+      needle: delivery.needle,
+      pressureDrop: delivery.pressureDrop,
+      penetration: delivery.penetration,
       wallFilmKg: delivery.wallFilmKg,
       injectedFuel: delivery.injected,
       vaporizedFuel: delivery.vaporized,
@@ -824,6 +828,9 @@ export function sampleCycle(cycle, angle, rpm = cycle.p.rpm) {
     ivc,
     evo,
     camAngle: period === 720 ? angle / 2 : 0,
+    needle: delivery.needle,
+    pressureDrop: delivery.pressureDrop,
+    penetration: delivery.penetration,
     wallFilmKg: delivery.wallFilmKg,
     gasTorque: (lerp("pressure") - cycle.ambient) * cycle.g.area * k.dx,
     injection:
@@ -870,7 +877,9 @@ export function sampleCycle(cycle, angle, rpm = cycle.p.rpm) {
   state.fuelSpray = sampleFuelSpray(
     {
       ...cycle.p,
-      deltaP: combustion.deltaP,
+      deltaP: delivery.pressureDrop || combustion.deltaP,
+      penetration: delivery.penetration,
+      needle: delivery.needle,
       rpm,
       injectionStart:
         combustion.shots.find((s) => angle >= s.start && angle < s.end)
@@ -907,9 +916,15 @@ export function thermalFlows(state, cycle) {
   const circulation = pumpFlow / (pumpFlow + 25);
   const radiatorFlow = pumpFlow * thermostat;
   const capacityRate = ((radiatorFlow / 60) * 3750) / cycle.p.count;
+  const detailed = dynamic(cycle.p);
+  const demand = (cycle.p.fanSpeed ?? 100) / 100;
+  const fan = detailed ? (state.fanDuty ?? 0) : demand;
+  const ram = detailed
+    ? Math.max(0, cycle.roadSpeed ?? cycle.p.ramSpeed / 3.6)
+    : 0;
   const UA =
     ((40 * cycle.p.cooling) / 100) *
-    (0.18 + 0.82 * ((cycle.p.fanSpeed ?? 100) / 100) ** 0.7);
+    (0.18 + 0.82 * Math.hypot(fan, ram / 22) ** 0.7);
   const radiator =
     capacityRate > 0
       ? capacityRate * (1 - Math.exp(-UA / capacityRate)) * (coolant - ambient)
@@ -926,6 +941,11 @@ export function thermalFlows(state, cycle) {
     thermostat,
     pumpFlow,
     radiatorFlow,
+    fan,
+    ram,
+    UA,
+    bridge: state.bridge ?? head,
+    bridgeFlow: detailed ? 14 * ((state.bridge ?? head) - head) : 0,
     cavitation,
     saturationK,
     boilingMargin: saturationK - coolant,
@@ -963,6 +983,18 @@ export function advanceThermal(state, cycle, seconds) {
   );
   return {
     ventLitres: vent,
+    ...(dynamic(cycle.p)
+      ? {
+          fanOn:
+            q.coolant >= cycle.p.fanOn + 273.15 ||
+            (Boolean(state.fanOn) && q.coolant > cycle.p.fanOn + 269.15),
+          fanDuty:
+            q.fan +
+            ((state.fanOn ? cycle.p.fanSpeed / 100 : 0) - q.fan) *
+              -Math.expm1(-seconds / 0.4),
+          bridge: q.bridge + ((0.08 * heat - q.bridgeFlow) * seconds) / 430,
+        }
+      : {}),
     wall:
       state.wall +
       ((0.4 * heat +
@@ -986,7 +1018,13 @@ export function advanceThermal(state, cycle, seconds) {
       q.coolant +
       (energy - (vent * 2.257e6) / cycle.p.count) / q.coolantCapacity,
     head:
-      q.head + ((0.4 * heat - q.headToCoolant - q.headToWall) * seconds) / 4800,
+      q.head +
+      (((dynamic(cycle.p) ? 0.32 : 0.4) * heat +
+        q.bridgeFlow -
+        q.headToCoolant -
+        q.headToWall) *
+        seconds) /
+        4800,
     piston:
       q.piston +
       ((0.2 * heat - q.pistonToOil - q.pistonToWall) * seconds) / 620,

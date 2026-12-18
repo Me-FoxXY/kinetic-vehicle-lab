@@ -1,3 +1,4 @@
+import { dynamic, cycleDeviation, advanceRotor, slosh } from "./transient.js";
 import {
   loads,
   newCondition,
@@ -62,6 +63,7 @@ export class EngineRun {
     this.removed = new Set();
     this.serviceNote = "Select a part to inspect or remove.";
     this.config = normalize(config);
+    this.rotorEnergy = this.cycleNumber = 0;
     this.condition = newCondition(this.config.count);
     this.feedback = resetFeedback();
     this.soc = 0.9;
@@ -185,9 +187,14 @@ export class EngineRun {
     const idleAir =
       clamp(this.idleIntegral + 0.00085 * (p.idleTarget - this.rpm), 0, 0.38) *
       (1 - Math.min(1, p.throttle / 7));
+    if (!dynamic(p) || p.induction !== "turbo" || this.stopped) {
+      this.rotorEnergy = 0;
+      this.liveStage = null;
+    }
     const a = (this.systems = equipmentState(this));
     const params = {
-      hotSurfaceK: this.thermal.head,
+      hotSurfaceK: Math.max(this.thermal.head, this.thermal.bridge ?? 0),
+      cycleDeviation: cycleDeviation(this.cycleNumber, p.variation),
       journalLoadMPa: this.loads?.values.journalMPa,
       ...p,
       valveLeak: 0,
@@ -257,6 +264,7 @@ export class EngineRun {
     this.profile = torqueProfile(this.maps);
     this.total = aggregate(this.cycle, this.maps);
     this.thermalMap = {
+      roadSpeed: this.thermalMap?.roadSpeed,
       p: this.cycle.p,
       metrics: {
         wallWatts: this.total.wallWatts / p.count,
@@ -333,12 +341,15 @@ export class EngineRun {
         }
       }
       this.time += dt;
-      this.rotorAngle =
-        (this.rotorAngle + ((this.systems.rotorRPM * Math.PI) / 30) * dt) %
-        (Math.PI * 2);
-      this.spool +=
-        (this.systems.target - this.spool) *
-        (1 - Math.exp(-dt / (this.systems.target > this.spool ? 0.6 : 0.24)));
+      if (dynamic(p) && p.induction === "turbo") advanceRotor(this, dt);
+      else {
+        this.rotorAngle =
+          (this.rotorAngle + ((this.systems.rotorRPM * Math.PI) / 30) * dt) %
+          (Math.PI * 2);
+        this.spool +=
+          (this.systems.target - this.spool) *
+          (1 - Math.exp(-dt / (this.systems.target > this.spool ? 0.6 : 0.24)));
+      }
       this.soc = clamp(
         this.soc + (this.systems.batteryWatts * dt) / (12 * 60 * 3600),
         0,
@@ -350,7 +361,22 @@ export class EngineRun {
         Math.max(this.lostCoolant, 8 * (1 - p.coolantLoss / 100)),
         this.lostCoolant + ((p.coolantLeak + p.gasket * 0.006) * dt) / 60,
       );
-      this.angle = (this.angle + this.rpm * 6 * dt) % p.period;
+      const nextAngle = this.angle + this.rpm * 6 * dt;
+      const wrapped = nextAngle >= p.period;
+      this.angle = nextAngle % p.period;
+      if (wrapped) this.cycleNumber++;
+      if (dynamic(p)) {
+        slosh(
+          this.oil,
+          p,
+          driveline?.ax ?? p.benchG * 9.80665,
+          driveline?.ay ?? 0,
+          dt,
+        );
+        this.thermalMap.roadSpeed = driveline
+          ? Math.hypot(driveline.u, driveline.v)
+          : p.ramSpeed / 3.6;
+      }
       const oil = oilCircuit(
         this.cycle.p,
         this.rpm,
@@ -439,6 +465,7 @@ export class EngineRun {
       if (p.ecu) feedback(this, dt);
       this.sinceMap += dt;
       if (
+        (wrapped && dynamic(p) && p.variation > 0) ||
         this.rpm >= 155 !== this.cycle.p.rpm >= 155 ||
         this.sinceMap >= (p.ecu && p.feedbackEnabled ? 0.05 : 0.25) ||
         (this.sinceMap > 0.05 &&
@@ -519,6 +546,9 @@ export class EngineRun {
       workshop: { removed: [...this.removed], note: this.serviceNote },
       systems: {
         ...this.systems,
+        stage: this.liveStage ?? this.systems.compressor,
+        cycleNumber: this.cycleNumber,
+        cycleFactor: map.combustion.cycleFactor,
         feedback: { ...this.feedback },
         exhaustBackpressure: this.stopped
           ? 0

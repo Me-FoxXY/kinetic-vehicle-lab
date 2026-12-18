@@ -31,6 +31,9 @@ export function cycleCSV(samples) {
       "shell_K",
       "airborne_liquid_kg",
       "remaining_drop_um",
+      "needle_fraction",
+      "injector_delta_bar",
+      "spray_reach_m",
     ],
     ...samples.map((s) => [
       s.angle,
@@ -63,6 +66,9 @@ export function cycleCSV(samples) {
       s.shell,
       s.airborneFuel,
       s.dropMicrons,
+      s.needle,
+      s.pressureDrop,
+      s.penetration,
     ]),
   ];
   return rows.map((row) => row.join(",")).join("\n");

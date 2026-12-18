@@ -13,7 +13,7 @@ export function sampleFuelSpray(p, angle, active) {
       );
     const depth = Math.min(0.047, p.depth * 0.92);
     return Array.from({ length: directPoints }, (_, i) => {
-      const d =
+      const d = p.penetration? Math.min(depth,p.penetration)*(i+1)/directPoints :
         ((speed * (angle - p.injectionStart)) / (p.rpm * 6) +
           (i * depth) / directPoints) %
         depth;
@@ -32,7 +32,7 @@ export function sampleFuelSpray(p, angle, active) {
     flight = length / speed;
   const time = (angle - p.injectionStart) / (p.rpm * 6);
   return Array.from({ length: portPoints }, (_, i) => {
-    const age = (time + (i * flight) / portPoints) % flight,
+    const age = p.penetration?Math.min(flight,p.penetration/speed)*(i+1)/portPoints:(time + (i * flight) / portPoints) % flight,
       t = age / flight,
       spread = 0.004 * t;
     return {
