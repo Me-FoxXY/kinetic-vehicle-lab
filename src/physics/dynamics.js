@@ -80,6 +80,7 @@ export function planetary(gear, input = 1) {
 export function newDrive() {
   return {
     turbine: 0,
+    memberAngles: [0, 0, 0, 0],
     twist: 0,
     pressure: 0,
     converterW: 0,
@@ -120,14 +121,27 @@ export function fluidDrive(d, p, dt, pump, target, capacity, ratio) {
   const next = d.turbine + (dt * (fluid - output)) / I;
   const displacement = d.twist + dt * (next - target);
   const bound = gap + cap / p.shaftRate;
+  const previousTwist = d.twist;
   d.twist = cap ? clamp(displacement, -bound, bound) : 0;
   d.packW = Math.abs(output * (displacement - d.twist)) / dt;
-  d.dampingW = stretch ? damping * (next - target) ** 2 : 0;
+  // Once the pack slips, use only the twist rate across the compliant
+  // section. Relative speed taken up by the clutch must not heat it twice.
+  const twistRate = cap > 0 ? (d.twist - previousTwist) / dt : 0;
+  d.dampingW = stretch
+    ? Math.min(damping * twistRate ** 2, Math.abs(output * twistRate))
+    : 0;
   d.converterW = Math.max(0, torque * pump - fluid * d.turbine);
   d.output = output;
   d.torqueRatio = tr;
   d.turbine = next;
   d.stage = p.gear > 0 ? planetary(p.gear, next) : null;
+  if (d.stage) {
+    const { ws, wr, wc, ring, sun } = d.stage;
+    const planetRelative = (-2 * sun * (ws - wc)) / (ring - sun);
+    const rates = [ws, wr, wc, planetRelative];
+    for (let i = 0; i < 4; i++)
+      d.memberAngles[i] = (d.memberAngles[i] + dt * rates[i]) % (2 * Math.PI);
+  }
   d.meshSpeed = ratio ? next / ratio : 0;
   return torque;
 }

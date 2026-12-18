@@ -3,7 +3,7 @@ import "./style.css";
 import logo from "./kinetic.svg";
 import { setupLabs } from "./labs.js";
 import { defaults } from "./physics/engine.js";
-import { catalog, partKey } from "./physics/workshop.js";
+import { catalog, partKey, joints } from "./physics/workshop.js";
 import { ecuEditor } from "./ecu-panel.js";
 import { layout, layouts, preset } from "./physics/layout.js";
 import { integrateLoop } from "./physics/validation.js";
@@ -208,6 +208,14 @@ document.querySelector("#app").innerHTML = `
 <label class="field-label" for="part">Component</label><select id="part">${parts.map((x) => `<option>${x}</option>`).join("")}</select>
 <div id="part-info"></div><p id="part-guide"></p>
 <div class="inspect-actions"><button id="frame-part">Focus part</button><button id="measure" aria-pressed="false">Measure</button></div>
+ <details id="precision-bay" class="settings-group"><summary>Assembly checks</summary>
+ <label><input type="checkbox" id="strict-build"> Precision build</label>
+ <p id="joint-state" class="hint"></p>
+ <div id="bolt-tools"><label>Bolt <select id="bolt"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+ <label>Torque in N·m <input type="number" min="1" max="200" id="wrench" value="10"></label>
+ <button class="full-button" id="tighten">Tighten bolt</button></div>
+ <button id="strip-engine" class="full-button">Strip engine</button>
+ <p class="hint">Training values only. Precision builds require individual reassembly.</p></details>
  <div id="service-note" role="status"></div><div id="removed-list"></div>
  <div id="replacement" hidden><label class="field-label" for="condition">Replacement</label><select id="condition"><option value="new">Standard · new</option><option value="worn">Worn · fault test</option></select>
  <label class="field-label" id="fit-label">Piston size <select id="offset"><option value="0">Nominal</option><option value="50">+50 µm</option><option value="200">+200 µm</option></select></label>
@@ -1567,6 +1575,22 @@ function updatePart(s, c) {
   const removed = s.workshop.removed.includes(
     partKey(s.config, name, selectedCylinder),
   );
+  const strict = Boolean(s.workshop.precision),
+    spec = joints[name];
+  const log =
+    s.workshop.fastening?.[partKey(s.config, name, selectedCylinder)] ?? [];
+  $("strict-build").checked = strict;
+  $("strict-build").disabled = !!s.workshop.removed.length;
+  $("restore").disabled = strict && !!s.workshop.removed.length;
+  $("strip-engine").disabled = !!s.workshop.removed.length;
+  $("bolt-tools").hidden =
+    !strict || !removed || !spec || log.length === spec[1].length;
+  $("joint-state").textContent = spec
+    ? spec[0] +
+      " N·m ±5% · order " +
+      spec[1].join(" → ") +
+      (log.length ? " · applied " + log.join(", ") : "")
+    : "No bolt group on this part";
   $("replacement").hidden = !removed;
   $("fit-label").hidden = name !== "Piston";
   $("wheel-label").hidden = name !== "Flywheel";
@@ -1632,11 +1656,21 @@ function repair(op) {
     op,
     name: $("part").value,
     id: selectedCylinder,
+    enabled: $("strict-build").checked,
+    bolt: Number($("bolt").value),
+    torque: Number($("wrench").value),
     condition: $("condition").value,
     offset: +$("offset").value,
     inertia: +$("wheel-inertia").value,
   });
 }
+$("strict-build").onchange = () => repair("precision");
+$("tighten").onclick = () => repair("tighten");
+$("strip-engine").onclick = () => {
+  $("isolate").checked = false;
+  scene?.inspect($("part").value, false);
+  repair("strip");
+};
 $("replace").onclick = () => repair("replace");
 $("restore").onclick = () => {
   repair("restore");
@@ -1711,6 +1745,12 @@ const updateCycle = setupStudio((local) => {
 });
 
 workspace();
+import { projectCenter } from "./project-center.js";
+projectCenter(labs, () => state, loadEngine, send);
+if (import.meta.env.PROD && "serviceWorker" in navigator)
+  navigator.serviceWorker
+    .register("./sw.js")
+    .catch((e) => console.warn("Offline cache unavailable", e));
 import { trend, engineSignals } from "./trend.js";
 const updateTrend = trend(
   "engine",

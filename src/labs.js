@@ -51,7 +51,7 @@ const groups = [
     [
       ["curveB", "Slip stiffness factor", 6, 18, 0.5, ""],
       ["curveC", "Slip shape factor", 1.1, 1.9, 0.05, ""],
-      ["tyreWidth", "Tread width", 155, 345, 5, "mm"],
+      ["tyreWidth", "Tread width", 120, 345, 5, "mm"],
       ["tread", "Groove depth", 0, 10, 0.5, "mm"],
       ["water", "Water depth", 0, 12, 0.5, "mm"],
       ["powerAssist", "Rack assistance", 0, 100, 5, "%"],
@@ -519,7 +519,23 @@ export function setupLabs(
     for (let i = 1; i <= 6; i++)
       $("road-ratio" + i).disabled =
         adv && settings.transmission === "Automatic";
-    $("option-dynamics").disabled = settings.course === "Wind tunnel";
+    const bike = settings.architecture === "Motorcycle";
+    $("option-dynamics").disabled = bike || settings.course === "Wind tunnel";
+    $("option-drive").disabled = bike;
+    $("panel-controls").hidden = bike;
+    $("roll-test").hidden = bike;
+    for (const [k, min] of Object.entries({
+      mass: 240,
+      track: 0,
+      wheelbase: 1.3,
+      area: 0.45,
+      unsprung: 8,
+      brakeMax: 180,
+    })) {
+      const field = $("road-" + k);
+      field.min = bike ? min : inputs.find((row) => row[0] === k)[2];
+      field.disabled = bike;
+    }
     $("option-transmission").disabled = settings.propulsion === "Electric";
     $("road-cvtTarget").disabled = settings.transmission !== "CVT";
     $("road-syncTorque").disabled = settings.transmission === "CVT";
@@ -879,6 +895,18 @@ export function setupLabs(
               ? row("Active pack", d.stage?.pack ?? "Neutral") +
                 row("Pack fill", f(100 * d.pressure), "%") +
                 row("Turbine", f((d.turbine * 30) / Math.PI, 0), "rpm") +
+                row("Torque ratio", f(d.torqueRatio, 2), "×") +
+                row(
+                  "Sun / ring rpm",
+                  f((d.stage?.ws * 30) / Math.PI, 0) +
+                    " / " +
+                    f((d.stage?.wr * 30) / Math.PI, 0),
+                ) +
+                row(
+                  "Carrier speed",
+                  f((d.stage?.wc * 30) / Math.PI, 0),
+                  "rpm",
+                ) +
                 row("Converter heat", f(d.converterW / 1000), "kW") +
                 row("Twist", f((d.twist * 180) / Math.PI, 2), "°")
               : "") +
@@ -1049,6 +1077,7 @@ export function setupLabs(
           );
     }
     $("road-title").textContent =
+      (p.architecture !== "Coupe" ? p.architecture + " · " : "") +
       (ev
         ? "EV"
         : s.engine.config.model + (p.propulsion === "Hybrid" ? " HEV" : "")) +
@@ -1093,6 +1122,11 @@ export function setupLabs(
   };
   sync();
   return {
+    liveRoad: () => (road() ? car : null),
+    ranges: {
+      testSpeed: [30, 120],
+      ...Object.fromEntries(inputs.map(([k, , min, max]) => [k, [min, max]])),
+    },
     profile: () => ({ ...settings }),
     setProfile(value) {
       settings = { ...defaultsRoad, ...value };

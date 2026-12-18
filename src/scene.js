@@ -2364,7 +2364,10 @@ export function createScene(container, onSelect = () => {}) {
         interior(false);
       }
       const detail = mode === "drivetrain";
-      root.visible = !exterior && s.p.propulsion !== "Electric";
+      root.visible =
+        !exterior &&
+        s.p.propulsion !== "Electric" &&
+        (detail || s.p.architecture !== "Motorcycle");
       root.position.y = 0.42 + (!detail && s.p.view === "Exploded" ? 0.38 : 0);
       rig.update(s, detail);
       const cockpit = roadView === "Cockpit",
@@ -2413,7 +2416,12 @@ export function createScene(container, onSelect = () => {}) {
         orbit.minDistance = 4;
         orbit.maxDistance = 100;
         orbit.target.set(0, detail ? 2.05 : 1.1, detail ? 1 : 0);
-        const offset = detail ? V(16.5, 11, -10) : V(31, 24, 35);
+        const offset = detail
+          ? V(16.5, 11, -10)
+          : s.p.architecture === "Motorcycle"
+            ? V(16, 12, 16)
+            : V(31, 24, 35);
+        if (!detail && s.p.architecture === "Motorcycle") orbit.target.y = 3;
         if (roadView === "Variator") {
           orbit.target.set(0.55, 2.73, 2.01);
           offset.set(2.2, 4.6, -5.4);

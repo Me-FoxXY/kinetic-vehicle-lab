@@ -263,6 +263,34 @@ export function navigation() {
       () => id("panel-customize").click(),
       "layout compact dashboard",
     );
+    add(
+      "Engine",
+      "Projects",
+      "Build, import or export a vehicle",
+      () => id("projects").click(),
+      "builder designs saved architectures motorcycle",
+      current(),
+    );
+    for (const [i, label, terms] of [
+      [1, "Diagnostics", "OBD CAN loom wiring faults"],
+      [
+        2,
+        "Validation reports",
+        "residuals uncertainty historical measured CSV",
+      ],
+    ]) {
+      add(
+        "Engine",
+        label,
+        "Projects · " + label,
+        () => {
+          id("projects").click();
+          one(`[data-project="${i}"]`).click();
+        },
+        terms,
+        current(),
+      );
+    }
     const drawer = (button, el) => () => {
       id(button).click();
       reveal(el);

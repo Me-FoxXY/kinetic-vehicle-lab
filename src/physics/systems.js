@@ -1,7 +1,9 @@
 import { dynamic, stage, steadyStage } from "./transient.js";
 import { readTable } from "./ecu.js";
 const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
+import { pressureCircuit } from "./network.js";
 export const equipment = {
+  loom: 0,
   transient: 0,
   variation: 4,
   needleMs: 0.24,
@@ -47,6 +49,7 @@ export const equipment = {
   coolantLeak: 0,
 };
 export const equipmentLimits = {
+  loom: [0, 5],
   transient: [0, 1],
   variation: [0, 15],
   needleMs: [0.05, 1],
@@ -118,7 +121,9 @@ export function equipmentState(run) {
     clamp(rpm / 2600, 0, 1) *
     fraction;
   const command =
-    request > 0 ? clamp(request + (loop?.boostTrim ?? 0), 0, 140) : 0;
+    request > 0 && !(loop && !pressureCircuit(run.spool, p.loom).valid)
+      ? clamp(request + (loop?.boostTrim ?? 0), 0, 140)
+      : 0;
   const target =
     turbo &&
     p.fuelEnabled &&
@@ -261,6 +266,13 @@ export function diagnostics(s) {
     )
       add("SIM23", "Boost tracking error");
   }
+  const signal = pressureCircuit(a.boost, p.loom);
+  if (signal.code)
+    add(
+      signal.code,
+      "Boost sensor circuit " + (signal.pin < 0.25 ? "low" : "high"),
+    );
+  if (p.loom === 5) add("U0100", "No ECM communication");
   if (s.condition.failure) add("SIM15", s.condition.failure.reason);
   if (s.oil.cavitation > 0.05) add("SIM11", "Oil pump suction limit");
   if (s.cooling.cavitation > 0.05) add("SIM12", "Coolant cavitation");

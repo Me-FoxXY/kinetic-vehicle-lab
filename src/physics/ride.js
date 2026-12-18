@@ -22,7 +22,7 @@ export function verticalStep(car, w, mate, dt, x, y, front, road, normalG) {
   const p = car.p;
   const staticMass = (p.mass * (front ? p.front : 100 - p.front)) / 200;
   const baseline = (staticMass * 9.80665) / ((240000 * p.pressure) / 230);
-  const advanced = p.dynamics === "Advanced";
+  const advanced = p.dynamics === "Advanced" && p.architecture !== "Motorcycle";
   const sin = advanced ? Math.sin(car.roll) : car.roll;
   const cos = advanced ? Math.cos(car.roll) : 1;
   const travel = w.hubZ - car.z - x * car.pitch - y * sin - p.cg * (1 - cos);
