@@ -108,6 +108,22 @@ function record() {
     braking_N: s.brakeForce,
     drag_N: s.drag,
     downforce_N: s.downforce,
+    dynamics: s.p.dynamics,
+    architecture: s.p.architecture,
+    converter_slip_W: s.hydraulic.converterW,
+    pack_pressure_fraction: s.hydraulic.pressure,
+    shaft_twist_rad: s.hydraulic.twist,
+    rack_force_N: s.rack?.force,
+    steering_effort_Nm: s.rack?.hand,
+    aero_side_N: s.airflow?.side,
+    aero_front_N: s.airflow?.front,
+    aero_rear_N: s.airflow?.rear,
+    heave_m: s.z,
+    pitch_rad: s.pitch,
+    airborne_s: s.flight,
+    hull_N: s.hullLoad,
+    rollover: Number(s.rollover),
+    lifted: s.lifted,
     ax_m_s2: s.ax,
     ay_m_s2: s.ay,
     yaw_rad: s.yaw,
@@ -137,6 +153,9 @@ function record() {
     row[name + "_fy_N"] = wheel.fy;
     row[name + "_bar_N"] = wheel.barForce;
     row[name + "_bias_Nm"] = wheel.biasTorque;
+    row[name + "_patch_m2"] = wheel.patch?.area;
+    row[name + "_water_lift_fraction"] = wheel.patch?.lift;
+    row[name + "_bump_rad"] = wheel.bump;
     row[name + "_wet"] = Number(Boolean(wheel.wet));
     row[name + "_mu"] = wheel.mu;
     row[name + "_N"] = wheel.load;
@@ -200,6 +219,9 @@ onmessage = ({ data: { type, value } }) => {
       break;
     case "panel":
       commandPanel(car, value);
+      break;
+    case "drop":
+      car.drop(value);
       break;
     case "bump":
       car.bump();

@@ -22,13 +22,20 @@ export function verticalStep(car, w, mate, dt, x, y, front, road, normalG) {
   const p = car.p;
   const staticMass = (p.mass * (front ? p.front : 100 - p.front)) / 200;
   const baseline = (staticMass * 9.80665) / ((240000 * p.pressure) / 230);
-  const travel = w.hubZ - car.z - x * car.pitch - y * car.roll;
-  const rate = w.hubRate - car.dz - x * car.dpitch - y * car.droll;
+  const advanced = p.dynamics === "Advanced";
+  const sin = advanced ? Math.sin(car.roll) : car.roll;
+  const cos = advanced ? Math.cos(car.roll) : 1;
+  const travel = w.hubZ - car.z - x * car.pitch - y * sin - p.cg * (1 - cos);
+  const rate =
+    w.hubRate -
+    car.dz -
+    x * car.dpitch -
+    (y * cos + (advanced ? p.cg * sin : 0)) * car.droll;
   w.compression = travel;
   w.barForce =
     1000 *
     (front ? p.frontBar : p.rearBar) *
-    (w.hubZ - mate.hubZ - 2 * y * car.roll);
+    (w.hubZ - mate.hubZ - 2 * y * sin);
   w.damperForce = damper(p, rate);
   const stop =
     Math.sign(travel) * Math.max(0, Math.abs(travel) - 0.09) * 140000;
@@ -46,7 +53,7 @@ export function verticalStep(car, w, mate, dt, x, y, front, road, normalG) {
   w.deflection = Math.max(0, squeeze);
   const rubber = (240000 * w.pressure) / 230;
   w.load =
-    squeeze > 0
+    squeeze > 0 && cos > 0
       ? Math.max(
           0,
           rubber * squeeze + 1000 * p.tyreDamping * (roadRate - w.hubRate),

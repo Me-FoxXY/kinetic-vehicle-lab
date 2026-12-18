@@ -3,7 +3,13 @@ import { driverInput } from "./driver-input.js";
 import { profiler } from "./vehicle-profile.js";
 import { vehiclePanel } from "./vehicle-panel.js";
 import { runPanel } from "./run-panel.js";
-import { centerline, sector, trialSetup } from "./physics/course.js";
+import {
+  environments,
+  circuitRadius,
+  centerline,
+  sector,
+  trialSetup,
+} from "./physics/course.js";
 import { sequence, corners, gauges } from "./physics/brake-service.js";
 import { analysisPanel } from "./analysis-panel.js";
 import { dynoPanel, download } from "./dyno-panel.js";
@@ -16,7 +22,14 @@ const row = (label, v, unit = "") =>
 const choices = {
   view: ["Chassis", "Body", "Exploded", "Cutaway", "Chase", "Cockpit"],
   propulsion: ["Combustion", "Hybrid", "Electric"],
-  course: ["Bench", "Straight", "Bends", "Proving ground"],
+  course: [
+    "Bench",
+    "Straight",
+    "Bends",
+    "Proving ground",
+    ...Object.keys(environments),
+  ],
+  dynamics: ["Standard", "Advanced"],
   transmission: ["Automatic", "Manual", "DCT", "CVT"],
   drive: ["RWD", "FWD", "AWD"],
   suspension: ["wishbone", "strut"],
@@ -24,6 +37,39 @@ const choices = {
   weather: ["dry", "rain", "storm"],
 };
 const groups = [
+  [
+    "Converter & clutch packs",
+    [
+      ["stallRatio", "Stall multiplication", 1.4, 2.4, 0.05, "×"],
+      ["packTime", "Pack fill time", 20, 250, 5, "ms"],
+      ["shaftRate", "Input torsion rate", 350, 2000, 25, "N·m/rad"],
+      ["lash", "Total free play", 0, 4, 0.1, "°"],
+    ],
+  ],
+  [
+    "Contact & steering",
+    [
+      ["curveB", "Slip stiffness factor", 6, 18, 0.5, ""],
+      ["curveC", "Slip shape factor", 1.1, 1.9, 0.05, ""],
+      ["tyreWidth", "Tread width", 155, 345, 5, "mm"],
+      ["tread", "Groove depth", 0, 10, 0.5, "mm"],
+      ["water", "Water depth", 0, 12, 0.5, "mm"],
+      ["powerAssist", "Rack assistance", 0, 100, 5, "%"],
+      ["rackRate", "Road wheel slew", 35, 180, 5, "°/s"],
+      ["tieHeight", "Tie rod height offset", -35, 35, 1, "mm"],
+    ],
+  ],
+  [
+    "Wind & ground effect",
+    [
+      ["headwind", "Headwind", -50, 250, 5, "km/h"],
+      ["crosswind", "Wind from right", -100, 100, 5, "km/h"],
+      ["wingAngle", "Rear wing incidence", 0, 25, 1, "°"],
+      ["aeroFront", "Floor front balance", 20, 75, 1, "%"],
+      ["floorGap", "Static floor gap", 70, 240, 5, "mm"],
+      ["obstacle", "Suspension rig height", 0, 180, 5, "mm"],
+    ],
+  ],
   [
     "Motor & battery",
     [
@@ -163,7 +209,11 @@ export function setupLabs(
  <section id="road" hidden>
  <aside class="road-left glass">
  <div class="lab-kicker" id="road-title"></div>
- <div class="drive-view"><select id="driving-camera" aria-label="Driving camera"><option>Chassis</option><option>Body</option><option>Exploded</option><option>Cutaway</option><option>Chase</option><option>Cockpit</option></select><select id="course-select" aria-label="Test course"><option>Bench</option><option>Straight</option><option>Bends</option><option value="Proving ground">Test track</option></select></div>
+ <div class="drive-view"><select id="driving-camera" aria-label="Driving camera"><option>Chassis</option><option>Body</option><option>Exploded</option><option>Cutaway</option><option>Chase</option><option>Cockpit</option></select><select id="course-select" aria-label="Test course"><option>Bench</option><option>Straight</option><option>Bends</option><option value="Proving ground">Test track</option>${Object.keys(
+   environments,
+ )
+   .map((c) => `<option>${c}</option>`)
+   .join("")}</select></div>
  <div class="road-speed"><strong id="velocity">0.0</strong> km/h <b id="gear-badge">1</b></div>
  <div class="rpm-track"><i id="road-needle"></i></div>
  <div id="road-state" role="status"></div>
@@ -202,9 +252,10 @@ export function setupLabs(
  <div class="model-select">${Object.entries(choices)
    .map(
      ([k, opts], i) =>
-       `<label>${["View", "Powertrain", "Test road", "Gearbox", "Drive", "Front suspension", "Surface", "Weather"][i]}<select id="option-${k}">${opts.map((v) => `<option value="${v}">${v === "strut" ? "MacPherson" : v === "wishbone" ? "Double wishbone" : v}</option>`).join("")}</select></label>`,
+       `<label>${["View", "Powertrain", "Test road", "Dynamics", "Gearbox", "Drive", "Front suspension", "Surface", "Weather"][i]}<select id="option-${k}">${opts.map((v) => `<option value="${v}">${v === "strut" ? "MacPherson" : v === "wishbone" ? "Double wishbone" : v}</option>`).join("")}</select></label>`,
    )
    .join("")}</div>
+ <details class="settings-group" id="dynamic-state"><summary>Dynamics monitor</summary><div class="road-rows" id="model-values"></div><div class="lab-row"><button id="drop-wheel">Drop 25 cm</button><button id="roll-test">Roll test</button></div><p class="hint">Advanced · Park with zero throttle and resume playback. Reset after rollover. Advanced Automatic uses fixed planetary ratios.</p></details>
  <details class="settings-group" id="panel-controls"><summary>Doors &amp; bonnet</summary>
  <p class="hint">Stop with throttle released in Body view. Resume playback to move the hinges. Launch closes the panels.</p>
  <div class="lab-row"><button data-hinge="left">Left door</button><button data-hinge="bonnet">Bonnet</button><button data-hinge="right">Right door</button></div>
@@ -462,6 +513,13 @@ export function setupLabs(
     $("course-select").value = settings.course;
     $("road-testSpeed").value = settings.testSpeed;
     $("val-testSpeed").textContent = settings.testSpeed + " km/h";
+    const adv = settings.dynamics === "Advanced";
+    for (const [, items] of groups.slice(0, 3))
+      for (const [k] of items) $("road-" + k).disabled = !adv;
+    for (let i = 1; i <= 6; i++)
+      $("road-ratio" + i).disabled =
+        adv && settings.transmission === "Automatic";
+    $("option-dynamics").disabled = settings.course === "Wind tunnel";
     $("option-transmission").disabled = settings.propulsion === "Electric";
     $("road-cvtTarget").disabled = settings.transmission !== "CVT";
     $("road-syncTorque").disabled = settings.transmission === "CVT";
@@ -489,6 +547,25 @@ export function setupLabs(
     $("assist").disabled ||= settings.propulsion === "Electric";
   }
   function apply(values) {
+    if (values.course && values.course !== settings.course) {
+      const leaving = {
+        ...(settings.course === "Wind tunnel" ? { headwind: 0 } : {}),
+        ...(environments[settings.course]
+          ? { weather: "dry", surface: "asphalt" }
+          : {}),
+      };
+      const preset = environments[values.course];
+      values = {
+        ...leaving,
+        ...(preset ? { ...preset, dynamics: "Advanced" } : {}),
+        ...values,
+      };
+    }
+    if (
+      (values.course ?? settings.course) === "Wind tunnel" &&
+      values.dynamics === "Standard"
+    )
+      values.dynamics = "Advanced";
     if (
       ["Chase", "Cockpit"].includes(values.view) &&
       settings.course === "Bench" &&
@@ -513,6 +590,10 @@ export function setupLabs(
           $("val-" + key).textContent = values[key] + " " + unit;
         }
     } else sync();
+    if (values.course === "Wind tunnel" && !car?.locked) {
+      reset();
+      return;
+    }
     post("drive", values);
   }
   function reset(trial = null) {
@@ -634,6 +715,8 @@ export function setupLabs(
     apply({ brake: 75, throttle: 0 });
     if (car && !car.playing) post("pause");
   };
+  $("drop-wheel").onclick = () => post("drop", false);
+  $("roll-test").onclick = () => post("drop", true);
   $("bump").onclick = () => post("bump");
   $("center-wheel").onclick = () => apply({ steer: 0 });
   $("recenter").onclick = () => {
@@ -654,6 +737,13 @@ export function setupLabs(
     const route = s.p.course !== "Bench";
     const ahead = route
       ? Array.from({ length: 61 }, (_, i) => {
+          if (s.p.course === "Circuit") {
+            const a = (i * Math.PI) / 30;
+            return {
+              x: circuitRadius * Math.sin(a),
+              y: circuitRadius * (1 - Math.cos(a)),
+            };
+          }
           const x = s.x - 15 + i;
           return { x, y: centerline(s.p.course, x) };
         })
@@ -769,6 +859,51 @@ export function setupLabs(
       $(id).disabled = s.locked;
     const gear =
       p.gear === -1 ? "R" : !p.gear ? "N" : ev || s.pulleys ? "D" : p.gear;
+    if ($("dynamic-state").open) {
+      $("drop-wheel").disabled = $("roll-test").disabled =
+        p.dynamics !== "Advanced" ||
+        p.throttle > 0 ||
+        s.speed > 0.36 ||
+        s.locked ||
+        s.rollover ||
+        s.flight > 0 ||
+        !!(s.trial && !s.trial.complete);
+      const a = s.airflow,
+        d = s.hydraulic,
+        r = s.rack,
+        w = s.wheels[0];
+      $("model-values").innerHTML =
+        p.dynamics !== "Advanced"
+          ? "Choose Advanced dynamics above."
+          : (p.transmission === "Automatic" && p.propulsion !== "Electric"
+              ? row("Active pack", d.stage?.pack ?? "Neutral") +
+                row("Pack fill", f(100 * d.pressure), "%") +
+                row("Turbine", f((d.turbine * 30) / Math.PI, 0), "rpm") +
+                row("Converter heat", f(d.converterW / 1000), "kW") +
+                row("Twist", f((d.twist * 180) / Math.PI, 2), "°")
+              : "") +
+            row("FL patch", f(w.patch?.area * 1e4), "cm²") +
+            row("Water lift", f(w.patch?.lift * 100), "%") +
+            row("FL bump steer", f((w.bump * 180) / Math.PI, 2), "°") +
+            row("Caster trail", f(r?.trail * 1e3), "mm") +
+            row("Rack travel", f(r?.travel * 1e3), "mm") +
+            row("Hand torque", f(r?.hand), "N·m") +
+            row(
+              "Drag F / R",
+              f(a?.frontDrag, 0) + " / " + f(a?.rearDrag, 0),
+              "N",
+            ) +
+            row(
+              "Downforce F / R",
+              f(a?.front, 0) + " / " + f(a?.rear, 0),
+              "N",
+            ) +
+            row("Cross force", f(a?.side), "N") +
+            row("Lifted wheels", s.lifted) +
+            row("Flight", f(s.flight, 2), "s") +
+            row("Hull load", f(s.hullLoad, 0), "N") +
+            row("Rollover", s.rollover ? "Detected" : "Clear");
+    }
     $("velocity").textContent = f(s.speed);
     $("camera-list").value = p.view;
     $("small-name").textContent =

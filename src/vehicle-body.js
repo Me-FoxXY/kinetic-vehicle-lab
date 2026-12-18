@@ -1,6 +1,6 @@
 import * as T from "three";
 import { makeCockpit } from "./cockpit.js";
-import { centerline, trackHeight } from "./physics/course.js";
+import { circuitRadius, centerline, trackHeight } from "./physics/course.js";
 const vec = (...a) => new T.Vector3(...a);
 export function coachwork(
   body,
@@ -313,7 +313,7 @@ export function coachwork(
   }
   box(shell, paint, 0, 0.436, -2.11, 1.665, 0.44, 0.14, 0.067);
   box(shell, graphite, 0, 0.244, -2.113, 1.72, 0.18, 0.116, 0.036);
-  box(shell, stripe, 0, 0.993, -1.84, 1.79, 0.052, 0.216, 0.021);
+
   box(shell, stripe, 0, 0.349, 2.116, 1.61, 0.302, 0.125, 0.04);
   box(shell, paint, 0, 0.199, 2.092, 1.752, 0.067, 0.18, 0.024);
   for (let i = -8; i <= 8; i++)
@@ -467,6 +467,7 @@ export function coachwork(
 
   box(bonnet, alloy, 0, 0.54, 2.068, 0.14, 0.035, 0.043);
   batchRigid(shell);
+  const wing = box(shell, stripe, 0, 0.993, -1.84, 1.79, 0.052, 0.216, 0.021);
   function hinge(name, part, x, y, z) {
     batchRigid(part);
     const pivot = group(shell, x, y, z);
@@ -573,13 +574,17 @@ export function coachwork(
     leftPivot.rotation.y = -(s.panels?.left.angle ?? 0);
     rightPivot.rotation.y = s.panels?.right.angle ?? 0;
     hoodPivot.rotation.x = -(s.panels?.bonnet.angle ?? 0);
+    wing.rotation.x =
+      p.dynamics === "Advanced" ? (p.wingAngle * Math.PI) / 180 : 0;
     shell.scale.set(p.track / 1.64, 1, p.wheelbase / 2.72);
     shell.position.z = p.wheelbase * (0.5 - p.front / 100);
     tail.color.setHex(p.brake > 0 ? 0xff5665 : 0xc71430);
     cockpitView.update(s);
     road.visible = p.course !== "Bench";
     if (road.visible) {
-      const base = Math.floor(s.x / 12) * 12;
+      const circle = p.course === "Circuit";
+      const base = circle ? 0 : Math.floor(s.x / 12) * 12;
+      posts.visible = !circle;
       // Coordinates relative to the chassis tangent plane. Three's X is world left.
       const c = s.courseState;
       road.matrix.makeRotationY(-s.yaw);
@@ -599,7 +604,7 @@ export function coachwork(
       track.roughness = p.weather === "dry" ? 0.92 : 0.32;
       // Cache a local mesh until the vehicle crosses a 12 m tile boundary.
       // Only the parent transform changes between tiles.
-      const key = [p.course, p.grade, p.bank, p.bankGain].join("/");
+      const key = [p.course, p.grade, p.bank, p.bankGain, p.obstacle].join("/");
       const dirty = base !== lastBase || key !== lastCourse;
       lastBase = base;
       lastCourse = key;
@@ -613,6 +618,16 @@ export function coachwork(
         }
         if (!dirty) continue;
         for (let i = 0; i <= 720; i++) {
+          if (circle) {
+            const a = (i * Math.PI) / 360;
+            for (const [k, edge] of [left, right].entries()) {
+              const r = Math.max(0, circuitRadius - edge);
+              const x = r * Math.sin(a),
+                y = circuitRadius - r * Math.cos(a);
+              pos.setXYZ(2 * i + k, y, h + trackHeight(p, x, y), x);
+            }
+            continue;
+          }
           const dx = (i - 360) * 0.5,
             x = base + dx,
             y = centerline(p.course, x);
@@ -660,7 +675,9 @@ export function coachwork(
         i === 1 ? -0.86 : i === 0 ? 0 : ((i < 4 ? 1 : -1) * p.wheelbase) / 2,
       );
       a.setDirection(
-        i === 0 ? vec(0, 0, s.u >= 0 ? -1 : 1) : vec(0, i === 1 ? -1 : 1, 0),
+        i === 0
+          ? vec(0, 0, (s.airflow?.drag ?? s.u) >= 0 ? -1 : 1)
+          : vec(0, i === 1 ? -1 : 1, 0),
       );
       a.setLength(
         Math.min(2, 0.13 + forces[i] / (i < 2 ? 420 : 4200)),
