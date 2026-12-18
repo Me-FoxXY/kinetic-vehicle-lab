@@ -37,9 +37,42 @@ try {
     return readFile(await file.path(), "utf8");
   }
   await page.goto(server.resolvedUrls.local[0]);
+  await get(".labs button:enabled").first().waitFor();
+  await select("#engine-trend select", "Oil pressure");
+  await waitText("#engine-trend b", "bar");
+  await click("#panel-customize");
+  await select("[data-shortcut=stress]", "cooling");
+  await click("#panel-layout form div button:last-child");
+  await waitText(".shortcuts", "Cooling");
+  await click("#settings-toggle");
+  await get("#settings-panel summary")
+    .filter({ hasText: "Transient systems" })
+    .click();
+  await get("#transient").check();
+  await click("#settings-close");
+  await click("#data-toggle");
+  await waitText("#telemetry", "Needle lift");
+  await waitText("#telemetry", "Fan / air speed");
+  await click("#data-close");
+  await click("#settings-toggle");
+  await get("#transient").uncheck();
+  await click("#settings-close");
   await click("button[data-lab=vehicle]");
   await waitText("#road-state", "RPM");
   await click("#road-setup");
+  await click("#panel-controls summary");
+  await click("[data-hinge=bonnet]");
+  await page.waitForFunction(() =>
+    /6[78]°/.test(document.querySelector("#hinge-angles").textContent),
+  );
+  await click("[data-hinge=bonnet]");
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector("#hinge-angles")
+        .textContent.replaceAll(/\s/g, "") === "0°/0°/0°",
+  );
+  await click("#panel-controls summary");
   await select("#option-propulsion", "Electric");
   await get("#option-abs").check();
   await click("#brake-bay summary");
@@ -60,6 +93,13 @@ try {
   }
   assert.ok(await get("#go").isEnabled());
   await click("#close-road");
+  await click("#vehicle-tabs button:last-child");
+  await select("#vehicle-trend select", "Braking");
+  await waitText("#vehicle-trend b", " N");
+  await click("#vehicle-tabs button:first-child");
+  console.log(
+    "Trends, shortcuts, transient engine telemetry and bonnet passed.",
+  );
   await select("#driving-camera", "Body");
   await click("#go");
   await page.waitForFunction(
