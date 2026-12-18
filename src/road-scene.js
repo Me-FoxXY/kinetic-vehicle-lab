@@ -504,7 +504,9 @@ export function roadScene(scene) {
 
     const { p } = s;
     body.rotation.set(-s.pitch, 0, s.roll);
-    body.position.y = s.z;
+    body.position.y =
+      s.z + (p.dynamics === "Advanced" ? p.cg * (1 - Math.cos(s.roll)) : 0);
+    body.position.x = p.dynamics === "Advanced" ? p.cg * Math.sin(s.roll) : 0;
     const exterior = !detail && ["Body", "Chase", "Cockpit"].includes(p.view);
     drive.visible = !exterior;
     const spread = Number(!detail && p.view === "Exploded"),
@@ -536,7 +538,10 @@ export function roadScene(scene) {
       pack.position.y = 0.16 - spread * 0.42;
 
       rack.position.z = p.wheelbase * (1 - p.front / 100) + 0.13;
-      rack.position.x = 0.14 * Math.sin((s.steering * Math.PI) / 180);
+      rack.position.x =
+        p.dynamics === "Advanced" && s.rack
+          ? s.rack.travel
+          : 0.14 * Math.sin((s.steering * Math.PI) / 180);
       frontGear(s, 0, rack.position.z - 0.13, spread);
       rearGear(s, 1, (-p.wheelbase * p.front) / 100, spread);
       clutch.rotation.z = s.crank;
@@ -603,9 +608,19 @@ export function roadScene(scene) {
     wheels.forEach(({ rim, rotor, caliper, pads, hub, spin, side }, i) => {
       const w = s.wheels[i],
         front = i < 2;
-      const z = (Number(front) - p.front / 100) * p.wheelbase,
+      const z =
+          p.dynamics === "Advanced" && w.station != null
+            ? w.station
+            : (Number(front) - p.front / 100) * p.wheelbase,
         x = side * (p.track / 2 + w.offset);
       hub.position.set(x, w.hubHeight, z);
+      if (p.dynamics === "Advanced" && Math.abs(s.roll) > 0.4) {
+        const y = (side * p.track) / 2;
+        hub.position.x =
+          body.position.x +
+          y * Math.cos(s.roll) -
+          w.hubHeight * Math.sin(s.roll);
+      }
       const { depth, Disc, Pads } = w.parts;
       rim.visible = depth < 1 && p.view !== "Cutaway";
       caliper.visible = depth < 2;
