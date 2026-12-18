@@ -61,6 +61,9 @@ export function torqueProfile(maps) {
 export class EngineRun {
   constructor(config = {}, cold = false) {
     this.removed = new Set();
+    this.freezeFrame = null;
+    this.fastening = {};
+    this.precision = false;
     this.serviceNote = "Select a part to inspect or remove.";
     this.config = normalize(config);
     this.rotorEnergy = this.cycleNumber = 0;
@@ -543,7 +546,12 @@ export class EngineRun {
         : this.loads.values,
       condition: structuredClone(this.condition),
       partCondition: partCondition(this),
-      workshop: { removed: [...this.removed], note: this.serviceNote },
+      workshop: {
+        removed: [...this.removed],
+        note: this.serviceNote,
+        precision: this.precision,
+        fastening: structuredClone(this.fastening),
+      },
       systems: {
         ...this.systems,
         stage: this.liveStage ?? this.systems.compressor,
@@ -618,6 +626,15 @@ export class EngineRun {
       shots: map.combustion.shots,
     };
     state.codes = diagnostics(state);
+    if (!this.freezeFrame && state.codes.length) {
+      this.freezeFrame = {
+        code: state.codes[0].code,
+        rpm: state.rpm,
+        time: state.simTime,
+        voltage: state.systems.voltage,
+      };
+    }
+    state.freezeFrame = this.freezeFrame;
     if (
       this.maps.some((m) => m.combustion.preIgnition && m.combustion.heat > 0)
     )

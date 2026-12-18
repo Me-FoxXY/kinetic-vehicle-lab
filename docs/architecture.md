@@ -2,6 +2,8 @@
 
 [Project](../README.md) / [Documentation](README.md)
 
+The vehicle worker integrates [advanced dynamics](../src/physics/dynamics.js). The [project editor](../src/project-center.js) uses [schema validation](../src/physics/projects.js), [virtual sensor and bus payloads](../src/physics/network.js) and a separate [validation worker](../src/physics/evidence-worker.js). The [production build](../vite.config.js) hashes the bundled files and emits an offline cache worker.
+
 The browser sends control changes to physics workers. Each worker owns its numerical state. Three.js and the instruments read snapshots of that state. For example, dragging the timeline requests a shaft angle. The engine computes each piston's position at that angle before the scene places its meshes.
 
 ```mermaid

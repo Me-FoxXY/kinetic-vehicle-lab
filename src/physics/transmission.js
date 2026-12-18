@@ -1,4 +1,5 @@
 // All shaft speeds here are rad/s. Transmission ratios exclude the final drive.
+import { planetary } from "./dynamics.js";
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 const rpm = 30 / Math.PI;
 export const gearboxDefaults = {
@@ -29,6 +30,8 @@ export function gearbox(p) {
 export function gearRatio(p, box, gear = p.gear) {
   if (p.propulsion === "Electric") return Math.sign(gear);
   if (gear <= 0) return gear ? -3.28 : 0;
+  if (p.dynamics === "Advanced" && p.transmission === "Automatic")
+    return planetary(gear).ratio;
   return p.transmission === "CVT" ? box.cvt : p["ratio" + gear];
 }
 export function requestShift(car, gear) {

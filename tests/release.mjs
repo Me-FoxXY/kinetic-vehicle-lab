@@ -183,6 +183,67 @@ try {
   await click("#run-save");
   await waitText("#run-message", "uninterrupted");
   assert.equal(await get("#run-select option").count(), 2);
+  await page.reload();
+  await get(".labs button:enabled").first().waitFor();
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await click("#projects");
+  for (const option of await get("#design-type option").allTextContents()) {
+    await select("#design-type", { label: option });
+    assert.ok(
+      (await get("#pc-spec b").count()) === 3,
+      option + " failed to load",
+    );
+  }
+  await select("#design-type", { label: "Sports sedan" });
+  await get("#design-name").fill("Bench A");
+  await click("#save-design");
+  await waitText("#project-status", "Saved");
+  const config = JSON.parse(await csv("#export-design"));
+  assert.equal(config.engine.model, "I6");
+  assert.equal(config.vehicle.architecture, "Sports sedan");
+  await click("#apply-design");
+  await page.waitForFunction(
+    () => document.querySelector("#family").value === "I6",
+  );
+  await click("#projects");
+  await click('[data-project="1"]');
+  await select("#loom", { label: "Signal open" });
+  await waitText("#pc-codes", "P0238");
+  await select("#loom", { label: "CAN disconnected" });
+  await waitText("#pc-frames", "No reply");
+  await select("#loom", { label: "Healthy" });
+  await waitText("#pc-frames", "41 0C");
+  await click("#clear-dtc");
+  await click('[data-project="2"]');
+  await select("#pc-reference", "1");
+  await click("#run-fit");
+  await waitText("#project-status", "Validation complete");
+  assert.equal(JSON.parse(await csv("#save-report")).rows.length, 50);
+  await click("#pc-close");
+  await click("button[data-lab=vehicle]");
+  await select("#course-select", "Wind tunnel");
+  await click("#road-setup");
+  await click("#dynamic-state summary");
+  await waitText("#model-values", "Downforce");
+  assert.equal(await get("#option-dynamics").inputValue(), "Advanced");
+  await click("#close-road");
+  await page.context().setOffline(true);
+  await page.reload();
+  await get(".labs button:enabled").first().waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await click("#explore");
+  await get("#find-text").fill("Projects");
+  await get("#find-text").press("Enter");
+  await get("#project-center").waitFor();
+  await click("#load-design");
+  assert.equal(await get("#design-name").inputValue(), "Bench A");
+  await click('[data-project="2"]');
+  await click("#run-fit");
+  await waitText("#project-status", "Validation complete");
+  await page.context().setOffline(false);
+  console.log(
+    "Projects, circuit diagnostics, validation, wind tunnel and offline reload passed.",
+  );
   assert.deepEqual(errors, []);
   console.log(
     "Pinned comparison, persistence, sensor checks, exports and rejection of interrupted tests passed.",

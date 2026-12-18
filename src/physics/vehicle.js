@@ -1,3 +1,14 @@
+import {
+  dynamicsDefaults,
+  newDrive,
+  fluidDrive,
+  patch,
+  combined,
+  rack,
+  corner,
+  aero,
+  hull,
+} from "./dynamics.js";
 import { newPanels, movePanels } from "./panels.js";
 import { rideDefaults, verticalStep, relaxForce } from "./ride.js";
 import {
@@ -41,11 +52,12 @@ import {
 const G = 9.80665,
   rad = Math.PI / 180,
   rpmToRad = Math.PI / 30,
-  wheelI = 1.55;
+  defaultWheelI = 1.55;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const wrap = (a) => a % (2 * Math.PI);
 export const ratios = [0, 3.6, 2.23, 1.56, 1.19, 0.96, 0.78];
 export const defaultsRoad = {
+  ...dynamicsDefaults,
   ...chassis,
   ...rideDefaults,
   ...gearboxDefaults,
@@ -101,7 +113,7 @@ export function tyre(vx, vy, surface, load, mu) {
 }
 // Opposing wheel moments are bounded by the angular momentum available.
 function afterBrake(w, drive, dt) {
-  const free = w.free + (drive * dt) / wheelI;
+  const free = w.free + (drive * dt) / w.inertia;
   return free - clamp(free, -w.resistance, w.resistance);
 }
 function roadProfile(d) {
@@ -118,6 +130,10 @@ export class Vehicle {
     this.box = gearbox(p);
     this.driveHeat = heatState(p);
     this.panels = newPanels();
+    this.hydraulic = newDrive();
+    this.flight = 0;
+    this.rollover = false;
+    this.lifted = 0;
     this.pack = newPack(p);
     this.locked = false;
     this.carriers = [0, 0];
@@ -159,6 +175,7 @@ export class Vehicle {
     this.braking = false;
     this.bumpAt = Infinity;
     this.wheels = Array.from({ length: 4 }, (_, i) => ({
+      inertia: p.architecture === "Motorcycle" ? 0.34 : defaultWheelI,
       parts: brakeSet(),
       temperature: p.air,
       brakeTemp: p.air,
@@ -230,7 +247,24 @@ export class Vehicle {
         rpm: 0,
       });
     const wasEV = this.p.propulsion === "Electric";
+    if (
+      ["dynamics", "transmission", "propulsion"].some(
+        (k) => k in changes && changes[k] !== this.p[k],
+      ) ||
+      changes.transmission
+    )
+      this.hydraulic = newDrive();
     Object.assign(this.p, changes);
+    if (changes.dynamics === "Standard") {
+      this.rack = null;
+      this.airflow = null;
+      this.rollover = false;
+      this.hullLoad = 0;
+      for (const w of this.wheels) {
+        w.patch = null;
+        w.bump = 0;
+      }
+    }
     if (changes.charge !== undefined || changes.packKWh !== undefined)
       this.pack = newPack(this.p);
     const ev = this.p.propulsion === "Electric";
@@ -243,6 +277,32 @@ export class Vehicle {
     if (this.engine.config.throttle !== this.enginePedal())
       this.engine.configure({ throttle: this.enginePedal() });
     if (changes.auto && this.p.gear < 1) this.configure({ gear: 1 });
+  }
+  drop(tilt) {
+    if (
+      this.locked ||
+      this.p.dynamics !== "Advanced" ||
+      Math.hypot(this.u, this.v) > 0.1 ||
+      this.p.throttle ||
+      (this.trial && !this.trial.complete) ||
+      this.flight > 0 ||
+      this.rollover
+    )
+      return;
+    this.roll = tilt ? 1.23 : 0;
+    this.z = tilt ? 0.85 : 0.25;
+    this.droll = tilt ? 3.8 : 0;
+    this.dz = 0;
+    this.wheels.forEach((w, i) => {
+      const y = (i % 2 ? -1 : 1) * this.p.track * 0.5;
+      w.hubZ =
+        this.z +
+        y * Math.sin(this.roll) +
+        this.p.cg * (1 - Math.cos(this.roll));
+      w.hubRate =
+        this.droll *
+        (y * Math.cos(this.roll) + this.p.cg * Math.sin(this.roll));
+    });
   }
   bump() {
     interruptTrial(this);
@@ -280,6 +340,14 @@ export class Vehicle {
       ws = this.wheels;
     this.time += dt;
     movePanels(this, dt);
+    const bike = p.architecture === "Motorcycle";
+    const wheelI = ws[0].inertia;
+    const advanced = p.dynamics === "Advanced";
+    const automatic =
+      advanced &&
+      p.transmission === "Automatic" &&
+      !this.engine.stopped &&
+      p.propulsion !== "Electric";
     const frontShare =
       p.drive === "FWD" ? 1 : p.drive === "AWD" ? p.frontSplit / 100 : 0;
     let drivenSpeed = 0,
@@ -342,13 +410,26 @@ export class Vehicle {
         )
       : 0;
     torque -= box.secondary;
-    this.steering += clamp(p.steer - this.steering, -dt * 85, dt * 85);
+    if (advanced) this.rack = rack(this, dt);
+    else this.steering += clamp(p.steer - this.steering, -dt * 85, dt * 85);
     const angles = ackermann(this.steering, p.wheelbase, p.track);
+    if (bike) {
+      // Transient countersteer as the rider starts the lean.
+      const nudge =
+        clamp((p.steer - this.steering) * 0.6, -3, 3) *
+        Math.min(1, Math.abs(this.u) / 8);
+      angles.fill((this.steering - nudge) * rad);
+    }
     const speed = Math.hypot(this.u, this.v);
     const q =
       0.5 * 1.225 * (293.15 / (p.air + 273.15)) * speed * speed * p.area;
     this.drag = q * p.drag;
     this.downforce = q * p.downforce;
+    this.airflow = advanced ? aero(this) : null;
+    if (advanced) {
+      this.drag = Math.abs(this.airflow.drag);
+      this.downforce = this.airflow.front + this.airflow.rear;
+    }
     const frame = roadFrame(this);
     const weight = Math.max(0, p.mass * frame.normalG);
     const sprung = p.mass - 4 * p.unsprung;
@@ -358,11 +439,27 @@ export class Vehicle {
       fz = -this.downforce,
       mp = 0,
       mr = 0;
+    if (advanced) {
+      const body = bike ? { force: 0, moment: 0 } : hull(this);
+      this.hullLoad = body.force;
+      this.rollover ||= Math.cos(this.roll) < 0;
+      fz += body.force;
+      mr += body.moment + this.airflow.roll;
+      mp += this.airflow.pitch;
+      fy += this.airflow.side;
+      fx -= this.airflow.drag;
+      mz += this.airflow.yaw;
+      const drag = (0.5 * body.force) / Math.max(1, speed);
+      fx -= drag * this.u;
+      fy -= drag * this.v;
+    }
     const braking = p.brake > 0;
     // At rest, static contact can support a grade up to both brake and
     // tyre limits. The regularized moving-slip law alone creeps downhill.
     const gradeForce = p.mass * frame.gravity * frame.forward;
     const bankForce = p.mass * frame.gravity * frame.left;
+    const staticX = gradeForce - fx,
+      staticY = bankForce - fy;
     const held =
       braking &&
       weight > 0 &&
@@ -373,7 +470,7 @@ export class Vehicle {
       ws.every(
         (w, i) =>
           Math.abs(w.omega) < 0.2 &&
-          (Math.hypot(gradeForce, bankForce) * w.load) / weight <=
+          (Math.hypot(staticX, staticY) * w.load) / weight <=
             Math.min(
               p.grip *
                 surfaceGrip[p.surface] *
@@ -419,13 +516,24 @@ export class Vehicle {
       );
       fz += reaction;
       mp += x * reaction;
-      mr += y * reaction;
+      mr += advanced
+        ? (y * Math.cos(this.roll) + p.cg * Math.sin(this.roll)) * reaction
+        : y * reaction;
       const u = this.u - this.rate * y,
         v = this.v + this.rate * x;
       Object.assign(
         w,
         wheelSetup(p, i, w.compression, angles[i] ?? 0, this.roll),
       );
+      if (advanced) corner(p, w, x, y, front);
+      if (bike) {
+        w.steer = angles[i] ?? 0;
+        w.camber = 0;
+        w.offset = 0;
+        w.lateral = 0;
+        w.station = x;
+        w.bump = 0;
+      }
       w.offRoad = verge(p, station, lateral);
       w.wet = sector(p.course, station) === "Wet strip";
       w.mu =
@@ -436,6 +544,10 @@ export class Vehicle {
         ) *
         (w.offRoad ? 0.45 : 1) *
         splitGrip(this, lateral);
+      if (advanced) {
+        w.patch = patch(p, w, speed, w.wet);
+        w.mu *= 1 - w.patch.lift;
+      }
       const c = Math.cos(w.steer),
         s = Math.sin(w.steer);
       const vx = u * c + v * s,
@@ -445,20 +557,29 @@ export class Vehicle {
       const slide = 1 - 0.17 * clamp((Math.abs(w.slip) - 0.22) / 0.6, 0, 1);
       relaxForce(
         w,
-        tyre(
-          vx,
-          vy - (i % 2 ? -1 : 1) * 0.14 * w.camber * Math.abs(vx),
-          w.omega * w.radius,
-          w.load,
-          w.mu * slide,
-        ),
+        advanced
+          ? combined(
+              p,
+              vx,
+              vy - (i % 2 ? -1 : 1) * 0.14 * w.camber * Math.abs(vx),
+              w.omega * w.radius,
+              w.load,
+              w.mu,
+            )
+          : tyre(
+              vx,
+              vy - (i % 2 ? -1 : 1) * 0.14 * w.camber * Math.abs(vx),
+              w.omega * w.radius,
+              w.load,
+              w.mu * slide,
+            ),
         vx,
         p.relaxation,
         dt,
       );
       if (held) {
-        const force = (gradeForce * w.load) / weight;
-        const lateralForce = (bankForce * w.load) / weight;
+        const force = (staticX * w.load) / weight;
+        const lateralForce = (staticY * w.load) / weight;
         Object.assign(w, {
           omega: 0,
           slip: 0,
@@ -471,7 +592,7 @@ export class Vehicle {
         Y = w.fx * s + w.fy * c;
       fx += X;
       fy += Y;
-      mz += x * Y - y * X;
+      mz += advanced ? w.station * Y - w.lateral * X : x * Y - y * X;
       if (braking) this.brakeForce -= X * Math.sign(this.u);
       // Free wheel prediction. Opposing brake and rolling moments cannot reverse the wheel.
       const mate = ws[i ^ 1];
@@ -536,7 +657,26 @@ export class Vehicle {
         this.transfer = (hi + lo) * 0.5;
       }
     }
-    const mechanical = this.transfer * ratio * eta;
+    let transmitted = this.transfer;
+    if (!automatic && this.hydraulic.gear) this.hydraulic = newDrive();
+    if (automatic) {
+      this.transfer = fluidDrive(
+        this.hydraulic,
+        p,
+        dt,
+        omega,
+        drivenFree * ratio,
+        limit,
+        ratio,
+      );
+      transmitted = this.hydraulic.output;
+    }
+    const meshEfficiency = automatic
+      ? transmitted * drivenFree * ratio >= 0
+        ? efficiency
+        : 1 / efficiency
+      : eta;
+    const mechanical = transmitted * ratio * meshEfficiency;
     this.wheelTorque = mechanical + assistTorque + oldDrive;
     for (let i = 0; i < 4; i++) {
       const w = ws[i],
@@ -551,23 +691,28 @@ export class Vehicle {
       );
     }
     for (const w of ws) thermalWheel(p, w, w.vx, w.vy, dt, speed);
-    this.slipRPM = residual(this.transfer) / rpmToRad;
+    this.slipRPM =
+      (automatic ? omega - this.hydraulic.turbine : residual(this.transfer)) /
+      rpmToRad;
 
     const out = ws.reduce((v, w) => v + w.share * w.omega, 0);
     const oldRatio = gearRatio(p, box, box.outgoing) * p.final;
     const oldSlip =
       omega + ((torque - this.transfer) * dt) / inertia - oldRatio * out;
-    const slipW =
-      Math.abs(this.transfer * this.slipRPM * rpmToRad) +
-      Math.abs(box.secondary * oldSlip);
+    const slipW = automatic
+      ? this.hydraulic.packW
+      : Math.abs(this.transfer * this.slipRPM * rpmToRad) +
+        Math.abs(box.secondary * oldSlip);
     this.outputRPM = (out * p.final) / rpmToRad;
     this.loss =
-      Math.abs((this.transfer * ratio - mechanical) * out) +
+      Math.abs((transmitted * ratio - mechanical) * out) +
+      (automatic ? this.hydraulic.converterW + this.hydraulic.dampingW : 0) +
       Math.abs((box.secondary * oldRatio - oldDrive) * out);
     drivelineHeat(this, slipW, biasW, box.syncHeat - syncBefore, dt);
     this.shaft = wrap(this.shaft + out * p.final * dt);
-    this.input +=
-      (this.shift >= 0.16 ? box.syncSpeed : ratio ? out * ratio : omega) * dt;
+    this.input += automatic
+      ? this.hydraulic.turbine * dt
+      : (this.shift >= 0.16 ? box.syncSpeed : ratio ? out * ratio : omega) * dt;
     this.crank = wrap(this.crank + omega * dt);
     for (let axle = 0; axle < 2; axle++)
       this.carriers[axle] = wrap(
@@ -575,13 +720,27 @@ export class Vehicle {
           ((ws[axle * 2].omega + ws[axle * 2 + 1].omega) * dt) / 2,
       );
     for (const w of ws) w.rotation = wrap(w.rotation + w.omega * dt);
-    const aero = speed > 0 ? this.drag / speed : 0;
+    this.lifted = ws.reduce((n, w) => n + Number(w.load === 0), 0);
+    if (bike) this.lifted /= 2;
+    this.flight =
+      this.lifted === (bike ? 2 : 4) && !this.hullLoad ? this.flight + dt : 0;
+    const dragFactor = !advanced && speed > 0 ? this.drag / speed : 0;
     for (const w of ws) w.hubZ += dt * w.hubRate;
-    this.ax = (fx - aero * this.u - gradeForce) / p.mass;
-    this.ay = (fy - aero * this.v - bankForce) / p.mass;
+    this.ax = (fx - dragFactor * this.u - gradeForce) / p.mass;
+    this.ay = (fy - dragFactor * this.v - bankForce) / p.mass;
     this.dz += (fz / sprung) * dt;
-    this.dpitch += ((mp + p.cg * fx) / (sprung * p.wheelbase ** 2 * 0.22)) * dt;
-    this.droll += ((mr + p.cg * fy) / (sprung * p.track ** 2 * 0.18)) * dt;
+    this.dpitch +=
+      ((mp + p.cg * (fx + (this.airflow?.drag ?? 0))) /
+        (sprung * p.wheelbase ** 2 * 0.22)) *
+      dt;
+    if (bike) {
+      const target = clamp(-Math.atan2(this.ay, G), -0.88, 0.88);
+      this.droll += dt * (65 * (target - this.roll) - 13 * this.droll);
+    } else
+      this.droll +=
+        ((mr + p.cg * (fy - (this.airflow?.side ?? 0))) /
+          (sprung * p.track ** 2 * 0.18)) *
+        dt;
     this.z += this.dz * dt;
     this.pitch += this.dpitch * dt;
     this.roll += this.droll * dt;
@@ -597,6 +756,17 @@ export class Vehicle {
     this.yaw += a;
     this.x += (this.u * Math.cos(this.yaw) - this.v * Math.sin(this.yaw)) * dt;
     this.y += (this.u * Math.sin(this.yaw) + this.v * Math.cos(this.yaw)) * dt;
+    if (p.course === "Wind tunnel") {
+      this.x =
+        this.y =
+        this.u =
+        this.v =
+        this.rate =
+        this.ax =
+        this.ay =
+        this.yaw =
+          0;
+    }
     this.distance += speed * dt;
     if (braking) this.brakeDistance += speed * dt;
     if (this.zero100 === null && (this.elapsed100 || speed > 0.05)) {

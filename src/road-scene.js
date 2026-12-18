@@ -229,6 +229,55 @@ export function roadScene(scene) {
   const belt = [-1, 1].map(() =>
     box(variator, rubber, 0, 0, 0, 1, 0.008, 0.044, 0.002),
   );
+  // Build the engaged epicyclic stage on demand. Speeds, tooth counts
+  // and accumulated angles come from the vehicle worker.
+  const stages = new Map();
+  function activeStage(d, gear, spread) {
+    for (const item of stages.values()) item.root.visible = false;
+    if (!d?.stage) return;
+    if (!stages.has(gear)) {
+      const { sun, ring: annulus } = d.stage;
+      const pitch = 0.186 / annulus,
+        planet = (annulus - sun) / 2;
+      const root = group(unit),
+        solar = group(root),
+        outer = group(root),
+        carrier = group(root);
+      const planets = [];
+      shaft(solar, gold, sun * pitch - 0.004, 0.075);
+      ring(outer, steel, 0.203, 0.014);
+      ring(outer, alloy, 0.197, 0.009, 0, 0, 0.018);
+      box(outer, red, 0.203, 0, 0.015, 0.03, 0.024, 0.023);
+      function cogs(g, r, count, m) {
+        const edge = teeth(g, m, r, count, 0, 0.062);
+        edge.geometry.scale((pitch * 1.5) / 0.012, 0.48, 1);
+      }
+      cogs(solar, sun * pitch, sun, active);
+      cogs(outer, annulus * pitch, annulus, alloy);
+      const n = (annulus + sun) % 3 === 0 ? 3 : 2;
+      for (let i = 0; i < n; i++) {
+        const a = (i * turn) / n,
+          x = (sun + planet) * pitch * Math.cos(a),
+          y = (sun + planet) * pitch * Math.sin(a);
+        const hub = group(carrier, x, y);
+        shaft(hub, steel, planet * pitch - 0.003, 0.067);
+        shaft(hub, alloy, 0.01, 0.112);
+        cogs(hub, planet * pitch, planet, alloy);
+        link(carrier, red, 0.012, V(0, 0, -0.05), V(x, y, -0.05));
+        planets.push(hub);
+      }
+      stages.set(gear, { root, solar, outer, carrier, planets });
+    }
+    const { root, solar, outer, carrier, planets } = stages.get(gear);
+    root.visible = true;
+    const [a, b, c, spin] = d.memberAngles;
+    solar.rotation.z = a;
+    outer.rotation.z = b;
+    carrier.rotation.z = c;
+    solar.position.z = 0.11 * spread;
+    outer.position.z = -0.11 * spread;
+    for (const hub of planets) hub.rotation.z = spin;
+  }
   const gears = [];
   for (let i = 1; i <= 6; i++) {
     const z = 0.32 - (i - 1) * 0.12,
@@ -492,6 +541,87 @@ export function roadScene(scene) {
     rubber,
     alloy,
   });
+  // Single-track frame. Wheel angular position and lean are supplied by the solver.
+  let cycle;
+  function buildBike() {
+    const bike = group(body);
+    for (const side of [-1, 1]) {
+      const x = side * 0.112;
+      for (const [a, b] of [
+        [
+          [0.33, -0.7],
+          [0.38, 0],
+        ],
+        [
+          [0.38, 0],
+          [0.88, 0.44],
+        ],
+        [
+          [0.38, 0],
+          [0.76, -0.34],
+        ],
+        [
+          [0.76, -0.34],
+          [0.88, 0.44],
+        ],
+        [
+          [0.76, -0.34],
+          [0.83, -0.72],
+        ],
+      ])
+        link(bike, red, 0.025, V(x, ...a), V(x, ...b));
+      link(bike, gold, 0.027, V(x, 0.94, 0.45), V(x, 0.31, 0.72));
+      link(bike, alloy, 0.031, V(x, 0.36, 0.05), V(x, 0.32, -0.74));
+      shaft(bike, steel, 0.048, 0.57, x, 0.33, -0.45);
+    }
+    box(bike, red, 0, 0.855, 0.18, 0.42, 0.32, 0.54, 0.13);
+    box(bike, rubber, 0, 0.82, -0.42, 0.34, 0.1, 0.6, 0.045);
+    box(bike, dark, 0, 0.5, 0.08, 0.4, 0.36, 0.4, 0.06);
+    for (let i = 0; i < 7; i++)
+      box(bike, alloy, 0, 0.42 + i * 0.033, 0.11, 0.44, 0.012, 0.39);
+    shaft(bike, steel, 0.138, 0.45, 0, 0.386, -0.055, "x");
+    const bars = new T.Group();
+    bars.position.set(0, 0.997, 0.43);
+    shaft(bars, alloy, 0.021, 0.66, 0, 0, 0, "x");
+    for (const side of [-1, 1]) {
+      shaft(bars, rubber, 0.028, 0.155, side * 0.32, 0, 0, "x");
+      link(
+        bars,
+        steel,
+        0.009,
+        V(side * 0.206, 0, 0),
+        V(side * 0.32, 0.16, 0.018),
+      );
+      box(bars, dark, side * 0.32, 0.16, 0.018, 0.125, 0.073, 0.03, 0.013);
+      link(
+        bike,
+        steel,
+        0.022,
+        V(side * 0.086, 0.925, 0.444),
+        V(side * 0.086, 0.997, 0.43),
+      );
+      box(bike, red, side * 0.12, 0.76, -0.605, 0.052, 0.09, 0.34, 0.024);
+      ring(bike, alloy, 0.1, 0.013, side * 0.147, 0.32, -0.723).rotation.y =
+        Math.PI / 2;
+    }
+    box(bike, red, 0, 0.77, -0.72, 0.29, 0.085, 0.2, 0.028);
+    box(bike, dark, 0, 0.352, 0.18, 0.35, 0.1, 0.34);
+    shaft(bike, alloy, 0.055, 0.31, 0, 0.495, -0.18, "x");
+    shaft(bike, alloy, 0.111, 0.105, 0, 0.849, 0.548);
+    ring(bike, dark, 0.114, 0.016, 0, 0.849, 0.604);
+    for (const height of [0.22, 0.421])
+      link(
+        bike,
+        dark,
+        0.011,
+        V(0.15, height, -0.69),
+        V(0.15, 0.36 + (height - 0.32) * 0.56, -0.07),
+      );
+    batchRigid(bike);
+    bike.add(bars);
+    bike.userData.bars = bars;
+    return bike;
+  }
   function update(s, detail) {
     updateShell(
       detail
@@ -504,9 +634,19 @@ export function roadScene(scene) {
 
     const { p } = s;
     body.rotation.set(-s.pitch, 0, s.roll);
-    body.position.y = s.z;
+    body.position.y =
+      s.z + (p.dynamics === "Advanced" ? p.cg * (1 - Math.cos(s.roll)) : 0);
+    body.position.x = p.dynamics === "Advanced" ? p.cg * Math.sin(s.roll) : 0;
     const exterior = !detail && ["Body", "Chase", "Cockpit"].includes(p.view);
-    drive.visible = !exterior;
+    const single = !detail && p.architecture === "Motorcycle";
+    if (single && !cycle) cycle = buildBike();
+    if (cycle) cycle.visible = single && p.view !== "Cockpit";
+    if (single) {
+      body.position.x = 0;
+      body.position.y = s.z;
+      cycle.userData.bars.rotation.y = s.wheels[0].steer;
+    }
+    drive.visible = !exterior && !single;
     const spread = Number(!detail && p.view === "Exploded"),
       open = detail || spread || p.view === "Cutaway";
     const ev = p.propulsion === "Electric";
@@ -520,7 +660,7 @@ export function roadScene(scene) {
         0,
         p.wheelbase * (1 - p.front / 100) + s.bumpAt - s.distance + 0.8,
       );
-    rack.visible = frame.visible = !detail && !exterior;
+    rack.visible = frame.visible = !detail && !exterior && !single;
     pack.visible = !exterior && p.propulsion !== "Combustion";
     if (!exterior) {
       unit.visible = !ev;
@@ -536,14 +676,21 @@ export function roadScene(scene) {
       pack.position.y = 0.16 - spread * 0.42;
 
       rack.position.z = p.wheelbase * (1 - p.front / 100) + 0.13;
-      rack.position.x = 0.14 * Math.sin((s.steering * Math.PI) / 180);
+      rack.position.x =
+        p.dynamics === "Advanced" && s.rack
+          ? s.rack.travel
+          : 0.14 * Math.sin((s.steering * Math.PI) / 180);
       frontGear(s, 0, rack.position.z - 0.13, spread);
       rearGear(s, 1, (-p.wheelbase * p.front) / 100, spread);
       clutch.rotation.z = s.crank;
       input.rotation.z = s.input;
       shaftOut.rotation.z = s.pulleys ? s.shaft : -s.shaft;
       variator.visible = Boolean(s.pulleys);
-      rails.visible = !variator.visible;
+      const epicyclic =
+        p.dynamics === "Advanced" && p.transmission === "Automatic" && !ev;
+      activeStage(epicyclic ? s.hydraulic : null, p.gear, spread);
+      rails.visible = !variator.visible && !epicyclic;
+      if (epicyclic) shaftOut.rotation.z = s.shaft;
       if (s.pulleys) {
         const spacing = 0.174 + spread * 0.19;
         const [r, R] = s.pulleys;
@@ -568,12 +715,16 @@ export function roadScene(scene) {
       plates.forEach(
         (o, i) =>
           (o.position.z =
-            (i % 2 ? 0.51 : -0.05) - i * (0.016 + 0.012 * (1 - s.engagement))),
+            (i % 2 ? 0.51 : -0.05) -
+            i *
+              (0.016 +
+                0.012 *
+                  (1 - (epicyclic ? s.hydraulic.pressure : s.engagement)))),
       );
-      shaftOut.position.x = 0.174 + spread * 0.19;
+      shaftOut.position.x = epicyclic ? 0 : 0.174 + spread * 0.19;
       gears.forEach((pair, i) =>
         pair.forEach(({ g, wheel, edge, R }, j) => {
-          g.visible = !s.pulleys;
+          g.visible = !s.pulleys && !epicyclic;
           if (!g.visible) return;
           const selected =
             (p.gear === i + 1 && s.shift < 0.16 && !s.box.fault) ||
@@ -603,9 +754,19 @@ export function roadScene(scene) {
     wheels.forEach(({ rim, rotor, caliper, pads, hub, spin, side }, i) => {
       const w = s.wheels[i],
         front = i < 2;
-      const z = (Number(front) - p.front / 100) * p.wheelbase,
+      const z =
+          p.dynamics === "Advanced" && w.station != null
+            ? w.station
+            : (Number(front) - p.front / 100) * p.wheelbase,
         x = side * (p.track / 2 + w.offset);
       hub.position.set(x, w.hubHeight, z);
+      if (p.dynamics === "Advanced" && Math.abs(s.roll) > 0.4) {
+        const y = (side * p.track) / 2;
+        hub.position.x =
+          body.position.x +
+          y * Math.cos(s.roll) -
+          w.hubHeight * Math.sin(s.roll);
+      }
       const { depth, Disc, Pads } = w.parts;
       rim.visible = depth < 1 && p.view !== "Cutaway";
       caliper.visible = depth < 2;
@@ -623,6 +784,14 @@ export function roadScene(scene) {
       spin.rotation.x = w.rotation;
       hub.scale.set(p.radius / 0.335, w.radius / 0.335, p.radius / 0.335);
       hub.visible = !detail;
+      if (single) {
+        hub.visible = i % 2 === 0;
+        hub.rotation.z = s.roll;
+        hub.position.x = -w.hubHeight * Math.sin(s.roll);
+        hub.position.y = w.hubHeight * Math.cos(s.roll);
+        hub.scale.x *= 0.72;
+        return;
+      }
       if (front && !detail)
         shafts.add(
           V(

@@ -57,7 +57,8 @@ export function stepMotor(car, speed, dt) {
         allowed = Math.min(
           allowed,
           demand / w.share,
-          (Math.max(0, w.omega * Math.sign(speed)) * 1.55) / (dt * w.share),
+          (Math.max(0, w.omega * Math.sign(speed)) * (w.inertia ?? 1.55)) /
+            (dt * w.share),
         );
       }
     request =

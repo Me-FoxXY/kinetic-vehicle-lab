@@ -10,8 +10,11 @@ Start with the [architecture guide](docs/architecture.md) and [model limits](doc
 | `codex/studio-51-55` | Interface, materials, engine detail, vehicle body and renderer |
 | `codex/engine-56-60` | Combustion, injection, oil, cooling and turbo dynamics |
 | `codex/release-60` | Integration, end-to-end tests, documentation and release packaging |
+| `codex/dynamics-61-65` | Advanced drivetrain, tyre, steering, aerodynamic and contact models |
+| `codex/platform-66-70` | Workshop, builder, diagnostics, validation and offline work based on the dynamics branch |
+| `codex/release-70` | Release candidate integration, documentation and benchmark evidence |
 
-These topic branches preserve the phase 60 development history. Start new work from the latest `main`. Use a short descriptive branch name and open a pull request with the [review template](.github/PULL_REQUEST_TEMPLATE.md). For a multi-branch release, merge the topics into an integration branch and run the complete suite on that branch before merging into `main`. Use annotated version tags for published milestones.
+These topic branches preserve the development history. Start new work from the latest `main`. Use a short descriptive branch name and open a pull request with the [review template](.github/PULL_REQUEST_TEMPLATE.md). For a multi-branch release, merge the topics into an integration branch and run the complete suite on that branch before merging into `main`. Use annotated version tags for published milestones.
 
 ```sh
 git switch main

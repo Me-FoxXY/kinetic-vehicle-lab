@@ -2,6 +2,8 @@
 
 [Project](../README.md) / [Documentation](README.md)
 
+Use [Projects → Validation](phase70.md#69-measurement-and-validation) to inspect model residuals and bootstrap intervals or export a JSON report.
+
 Use **Dyno** to compare steady points, **Analysis** to run controlled studies and **Monitor** to record an interactive session. A road CSV follows simulated time. A monitor recording follows wall time.
 
 [Dynamometer](#dynamometer) · [Engineering analysis](#engineering-analysis) · [Convergence](#convergence-and-energy-balance) · [Torque calibration](#torque-calibration) · [Try a calibration file](#try-a-calibration-file) · [Choosing an export](#choosing-an-export) · [Interpreting readings](#interpreting-readings)

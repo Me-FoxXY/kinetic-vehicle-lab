@@ -2,6 +2,8 @@
 
 [Project](../README.md) / [Documentation](README.md)
 
+These sections cover the baseline model. See [Advanced dynamics](phase70.md#61-gearbox-and-converter) for converter behaviour, wheel loads, steering response, wind and test routes.
+
 The two road workspaces share a vehicle. Switching between them keeps the current run. **Engine** and **Dyno** use a separate bench. Start with a [dyno sweep](analysis.md#dynamometer) if you want to compare engine output before launching.
 
 [Drivetrain](#drivetrain) · [Gearbox](#gearbox-and-clutch) · [Tyre load](#tyre-load-and-roll-control) · [Test runs](#proving-ground-and-driving-tests) · [Driving](#driving) · [Vehicle dynamics](#vehicle-dynamics) · [Chassis, tyres and brake controls](#chassis-tyres-and-brake-controls) · [Hybrid and electric drive](#hybrid-and-electric-drive) · [Vehicle assembly](#vehicle-assembly) · [Virtual workshop](#virtual-workshop)

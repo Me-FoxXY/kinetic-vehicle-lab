@@ -2,6 +2,8 @@
 
 [Project](../README.md) / [Documentation](README.md)
 
+**Projects** opens the [builder, diagnostics and validation tools](phase70.md#67-projects-and-vehicle-builder). On compact screens, find it in Explore. The [precision workshop](phase70.md#66-precision-assembly) adds joint checks and a full strip command.
+
 Start in **Engine**. The default warm V12 runs under a speed governor at 1,800 RPM. The time scale starts at 0.02×, so one simulated second takes about 50 seconds of wall time.
 
 [Navigation](#navigation) · [Workspace controls](#workspace-controls) · [Engine experiments](#engine-experiments) · [Combustion timeline](#combustion-timeline) · [Inspection and measurement](#inspection-and-measurement) · [Saving and replaying](#saving-and-replaying) · [Oscilloscope](#oscilloscope-and-fault-replay) · [Rendering and sound](#rendering-and-sound) · [Reading the 3D model](#reading-the-3d-model) · [Engine families](#engine-families)

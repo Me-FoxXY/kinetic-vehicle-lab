@@ -6,7 +6,8 @@
 
 | I want to… | Guide |
 | --- | --- |
-| Explore the latest release and performance data | [Studio and transient systems](phase60.md) |
+| Build a vehicle, trace ECU signals or run a measurement check | [Vehicle dynamics and engineering projects](phase70.md) |
+| Explore the studio and engine transient models | [Studio and transient systems](phase60.md) |
 | Run the app on a computer or phone | [Setup and troubleshooting](setup.md) |
 | Find a control, use a cutaway or save a setup | [Using the simulator](user-guide.md) |
 | Compare layouts, firing orders and displacements | [Engine family table](user-guide.md#engine-families) |
@@ -25,11 +26,11 @@
 - **Dynamometer calibration** — [import eight synthetic V12 readings](analysis.md#try-a-calibration-file) and compare fit and check errors.
 - **Road testing** — [drive a course](vehicle.md#driving), then export the [wheel and road measurements](analysis.md#choosing-an-export).
 
-[Phase 60 checks](phase60.md#verification) and [phase 50 results](roadmap.md) include the tested browsers, performance results, reproduction steps and outstanding physical checks.
+[Current checks](phase70.md#verification), [phase 60 checks](phase60.md#verification) and [phase 50 results](roadmap.md) include the tested browsers, performance results, reproduction steps and outstanding physical checks.
 
 ## Phase index
 
-The guides group the first 60 development phases by topic. Use this table to find a phase by number.
+The guides group the first 70 development phases by topic. Use this table to find a phase by number.
 
 | Phase | Topic |
 | --- | --- |
@@ -93,3 +94,13 @@ The guides group the first 60 development phases by topic. Use this table to fin
 | 58 | [Oil supply under acceleration](phase60.md#oil-supply-under-acceleration) |
 | 59 | [Cooling and hot spots](phase60.md#cooling-and-hot-spots) |
 | 60 | [Turbo dynamics](phase60.md#turbo-dynamics) |
+| 61 | [Gearbox and converter](phase70.md#61-gearbox-and-converter) |
+| 62 | [Tyres and water](phase70.md#62-tyres-and-water) |
+| 63 | [Steering and suspension](phase70.md#63-steering-and-suspension) |
+| 64 | [Aerodynamics](phase70.md#64-aerodynamics) |
+| 65 | [Body motion and test routes](phase70.md#65-body-motion-and-test-routes) |
+| 66 | [Precision assembly](phase70.md#66-precision-assembly) |
+| 67 | [Vehicle builder](phase70.md#67-projects-and-vehicle-builder) |
+| 68 | [ECU and simulated CAN](phase70.md#68-ecu-wiring-and-diagnostics) |
+| 69 | [Measurement and validation](phase70.md#69-measurement-and-validation) |
+| 70 | [Offline operation and release checks](phase70.md#70-offline-operation) |

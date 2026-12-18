@@ -1,6 +1,6 @@
 import * as T from "three";
 import { makeCockpit } from "./cockpit.js";
-import { centerline, trackHeight } from "./physics/course.js";
+import { circuitRadius, centerline, trackHeight } from "./physics/course.js";
 const vec = (...a) => new T.Vector3(...a);
 export function coachwork(
   body,
@@ -313,7 +313,7 @@ export function coachwork(
   }
   box(shell, paint, 0, 0.436, -2.11, 1.665, 0.44, 0.14, 0.067);
   box(shell, graphite, 0, 0.244, -2.113, 1.72, 0.18, 0.116, 0.036);
-  box(shell, stripe, 0, 0.993, -1.84, 1.79, 0.052, 0.216, 0.021);
+
   box(shell, stripe, 0, 0.349, 2.116, 1.61, 0.302, 0.125, 0.04);
   box(shell, paint, 0, 0.199, 2.092, 1.752, 0.067, 0.18, 0.024);
   for (let i = -8; i <= 8; i++)
@@ -467,6 +467,7 @@ export function coachwork(
 
   box(bonnet, alloy, 0, 0.54, 2.068, 0.14, 0.035, 0.043);
   batchRigid(shell);
+  const wing = box(shell, stripe, 0, 0.993, -1.84, 1.79, 0.052, 0.216, 0.021);
   function hinge(name, part, x, y, z) {
     batchRigid(part);
     const pivot = group(shell, x, y, z);
@@ -478,6 +479,14 @@ export function coachwork(
   const leftPivot = hinge("Left door", leftDoor, 0.845, 0.63, 0.81);
   const rightPivot = hinge("Right door", rightDoor, -0.845, 0.63, 0.81);
   const hoodPivot = hinge("Bonnet", bonnet, 0, 0.8, 0.89);
+  const bed = group(shell);
+  box(bed, rubber, 0, 0.857, -1.55, 1.47, 0.04, 1.01);
+  for (const sign of [-1, 1])
+    box(bed, paint, sign * 0.755, 0.963, -1.55, 0.11, 0.24, 1.11);
+  box(bed, paint, 0, 0.96, -2.067, 1.56, 0.24, 0.08);
+  for (let i = -5; i <= 5; i++)
+    box(bed, graphite, i * 0.122, 0.894, -1.56, 0.038, 0.028, 0.89);
+  batchRigid(bed);
   const battery = group(shell);
   box(battery, graphite, 0, 0.458, 1.38, 0.614, 0.243, 0.55, 0.052);
   box(battery, alloy, 0, 0.579, 1.38, 0.558, 0.03, 0.443, 0.015);
@@ -557,6 +566,85 @@ export function coachwork(
     return mesh;
   });
   const matrix = new T.Matrix4();
+  const roadside = new T.InstancedMesh(
+    new T.BoxGeometry(),
+    mat(0xffffff, 0.12, 0.68),
+    800,
+  );
+  posts.add(roadside);
+  const tone = new T.Color();
+  function furnish(p, base) {
+    let count = 0;
+    function block(x, y, z, w, h, d, color) {
+      roadside.setMatrixAt(
+        count,
+        matrix.makeScale(w, h, d).setPosition(x, y, z),
+      );
+      roadside.setColorAt(count++, tone.setHex(color));
+    }
+    for (let z = -144; z < 144; z += 12)
+      for (const side of [-1, 1]) {
+        const station = base + z,
+          middle = centerline(p.course, station);
+        const floor = trackHeight(p, station, middle + side * 6);
+        const seed = Math.abs(Math.sin(station * 1.15 + side));
+        if (p.course === "Urban") {
+          const levels = 2 + Math.round(4 * seed);
+          const x = middle + side * 11.5;
+          block(
+            x,
+            floor + levels * 1.55,
+            z,
+            8,
+            levels * 3.1,
+            10,
+            seed > 0.55 ? 0x647589 : 0x908884,
+          );
+          for (let j = 0; j < levels; j++)
+            block(
+              x - side * 4.02,
+              floor + j * 3.1 + 1.63,
+              z,
+              0.06,
+              1.37,
+              8.7,
+              0x263d51,
+            );
+          block(middle + side * 6.5, floor + 0.05, z, 1.8, 0.16, 12, 0xa4a5a2);
+        } else if (p.course === "Highway") {
+          block(middle + side * 5.7, floor + 0.37, z, 0.3, 0.74, 12, 0x858d94);
+          block(middle + side * 2.4, floor + 0.014, z, 0.11, 0.02, 6, 0xe5e6d9);
+        } else if (p.course === "Wind tunnel") {
+          block(side * 6.2, 2.75, z, 0.45, 5.5, 12, 0x536370);
+          for (let j = 0; j < 4; j++)
+            block(side * 5.96, 1 + j, z, 0.04, 0.065, 12, 0x88e7ea);
+        } else if (p.course === "Mountain" || p.course === "Off-road") {
+          block(
+            middle + side * (10 + seed * 3),
+            floor + 1.7,
+            z,
+            0.5,
+            4,
+            0.5,
+            0x584133,
+          );
+          block(
+            middle + side * (10 + seed * 3),
+            floor + 4,
+            z,
+            2.8,
+            3 + seed * 3,
+            2.8,
+            0x31513c,
+          );
+        }
+      }
+    roadside.count = count;
+    roadside.visible = count > 0;
+    roadside.instanceMatrix.needsUpdate = true;
+    if (roadside.instanceColor) roadside.instanceColor.needsUpdate = true;
+    roadside.computeBoundingSphere();
+  }
   const arrows = [
     0xff9739, 0x65dfc6, 0x88c7ff, 0x88c7ff, 0x88c7ff, 0x88c7ff,
   ].map((color) => {
@@ -567,19 +655,42 @@ export function coachwork(
   function update(s) {
     const p = s.p;
     const cockpit = p.view === "Cockpit";
-    shell.visible = p.view === "Body" || p.view === "Chase";
+    shell.visible =
+      p.architecture !== "Motorcycle" &&
+      (p.view === "Body" || p.view === "Chase");
     battery.visible =
       p.propulsion === "Electric" && s.panels?.bonnet.angle > 0.01;
     leftPivot.rotation.y = -(s.panels?.left.angle ?? 0);
     rightPivot.rotation.y = s.panels?.right.angle ?? 0;
     hoodPivot.rotation.x = -(s.panels?.bonnet.angle ?? 0);
-    shell.scale.set(p.track / 1.64, 1, p.wheelbase / 2.72);
+    bed.visible = p.architecture === "Pickup";
+    wing.visible = ["Coupe", "Supercar", "Sports sedan"].includes(
+      p.architecture,
+    );
+    wing.rotation.x =
+      p.dynamics === "Advanced" ? (p.wingAngle * Math.PI) / 180 : 0;
+    const roofScale = {
+      SUV: 1.22,
+      Pickup: 1.18,
+      Hatchback: 1.11,
+      "Sports sedan": 1.06,
+      Electric: 1.07,
+      Hybrid: 1.09,
+      Supercar: 0.93,
+    };
+    shell.scale.set(
+      Math.max(0.1, p.track / 1.64),
+      roofScale[p.architecture] ?? 1,
+      p.wheelbase / 2.72,
+    );
     shell.position.z = p.wheelbase * (0.5 - p.front / 100);
     tail.color.setHex(p.brake > 0 ? 0xff5665 : 0xc71430);
     cockpitView.update(s);
     road.visible = p.course !== "Bench";
     if (road.visible) {
-      const base = Math.floor(s.x / 12) * 12;
+      const circle = p.course === "Circuit";
+      const base = circle ? 0 : Math.floor(s.x / 12) * 12;
+      posts.visible = !circle;
       // Coordinates relative to the chassis tangent plane. Three's X is world left.
       const c = s.courseState;
       road.matrix.makeRotationY(-s.yaw);
@@ -599,7 +710,7 @@ export function coachwork(
       track.roughness = p.weather === "dry" ? 0.92 : 0.32;
       // Cache a local mesh until the vehicle crosses a 12 m tile boundary.
       // Only the parent transform changes between tiles.
-      const key = [p.course, p.grade, p.bank, p.bankGain].join("/");
+      const key = [p.course, p.grade, p.bank, p.bankGain, p.obstacle].join("/");
       const dirty = base !== lastBase || key !== lastCourse;
       lastBase = base;
       lastCourse = key;
@@ -613,6 +724,16 @@ export function coachwork(
         }
         if (!dirty) continue;
         for (let i = 0; i <= 720; i++) {
+          if (circle) {
+            const a = (i * Math.PI) / 360;
+            for (const [k, edge] of [left, right].entries()) {
+              const r = Math.max(0, circuitRadius - edge);
+              const x = r * Math.sin(a),
+                y = circuitRadius - r * Math.cos(a);
+              pos.setXYZ(2 * i + k, y, h + trackHeight(p, x, y), x);
+            }
+            continue;
+          }
           const dx = (i - 360) * 0.5,
             x = base + dx,
             y = centerline(p.course, x);
@@ -629,6 +750,7 @@ export function coachwork(
       }
       posts.position.set(-s.y, 0, base - s.x);
       if (dirty) {
+        furnish(p, base);
         for (let i = 0; i < 48; i++) {
           const z = (Math.floor(i / 2) - 12) * 12;
           const y = centerline(p.course, base + z) + (i % 2 ? -5.3 : 5.3);
@@ -660,7 +782,9 @@ export function coachwork(
         i === 1 ? -0.86 : i === 0 ? 0 : ((i < 4 ? 1 : -1) * p.wheelbase) / 2,
       );
       a.setDirection(
-        i === 0 ? vec(0, 0, s.u >= 0 ? -1 : 1) : vec(0, i === 1 ? -1 : 1, 0),
+        i === 0
+          ? vec(0, 0, (s.airflow?.drag ?? s.u) >= 0 ? -1 : 1)
+          : vec(0, i === 1 ? -1 : 1, 0),
       );
       a.setLength(
         Math.min(2, 0.13 + forces[i] / (i < 2 ? 420 : 4200)),
