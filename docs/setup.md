@@ -2,6 +2,8 @@
 
 [Project](../README.md) / [Documentation](README.md)
 
+For cached production builds see [offline setup and updates](phase70.md#70-offline-operation).
+
 ## Local development
 
 Install Git, Node.js 22.12 or newer and npm. Use a browser with WebGL 2 and Web Workers enabled. Check your tools in a terminal.

@@ -2,6 +2,8 @@
 
 [Project](../README.md) / [Documentation](README.md) / [Driving and tests](vehicle.md#driving)
 
+See [advanced steering and contact](phase70.md#63-steering-and-suspension), [new routes](phase70.md#65-body-motion-and-test-routes) and [current measurements](phase70.md#verification).
+
 Open **Vehicle**. Select a camera and a course from the dashboard. **Vehicle setup** contains the profiler, controller setup, suspension and road parameters. On small screens, **Dashboard** and **Telemetry** open the instruments separately.
 
 ## Performance profile

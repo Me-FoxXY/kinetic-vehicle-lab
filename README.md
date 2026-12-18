@@ -4,7 +4,7 @@
 
 # Kinetic Vehicle Lab
 
-[**v0.2.0**](docs/phase60.md) · [Simulator checks](https://github.com/Me-FoxXY/kinetic-vehicle-lab/actions/workflows/checks.yml) · [Branches](https://github.com/Me-FoxXY/kinetic-vehicle-lab/branches) · [Contributing](CONTRIBUTING.md)
+[**v1.0.0-rc.1**](docs/phase70.md) · [Simulator checks](https://github.com/Me-FoxXY/kinetic-vehicle-lab/actions/workflows/checks.yml) · [Branches](https://github.com/Me-FoxXY/kinetic-vehicle-lab/branches) · [Contributing](CONTRIBUTING.md)
 
 Inspect a firing engine, measure its output on a dynamometer and drive the resulting powertrain in a browser. Choose from **21 engine configurations** and follow the energy from fuel injection and ignition to wheel torque and vehicle motion.
 
@@ -34,7 +34,26 @@ On Windows, you can double-click **Start Simulator.cmd** after cloning. It insta
 3. Choose **Burn** on the [combustion timeline](docs/user-guide.md#combustion-timeline) to pause at 50% burn progress. Drag across the 720° cycle to compare injection, spark, combustion and exhaust.
 4. Open **Engineering data**. Compare the crank angles of peak heat release and peak cylinder pressure. Export the cylinder cycle as CSV to inspect the samples.
 
-## New in phases 51–60
+## New in phases 61–70
+
+Build a vehicle, investigate its signals and check the model against measurements. [Read the release guide](docs/phase70.md) for the assumptions behind each calculation.
+
+| Try this | Where to start |
+| --- | --- |
+| Save a sports sedan or a motorcycle | **Projects → Builder** · choose a preset and apply it |
+| Examine converter slip, shaft twist or rack force | **Vehicle setup → Dynamics → Advanced**, then **Dynamics monitor** |
+| Compare crosswind and ride height | **Vehicle → Wind tunnel** · open **Wind & ground effect** |
+| Practice a rebuild | **Engine → Workshop → Assembly checks** |
+| Trace the boost sensor | **Projects → Diagnostics** · compare sensor and ECU pin voltages |
+| Plot residuals and export an uncertainty report | **Projects → Validation** · choose an engine or road reference |
+
+On smaller screens, search for **Projects** in Explore. Production builds support [offline reloads](docs/phase70.md#70-offline-operation) after the first successful cache installation.
+
+![Vehicle and engine design editor](docs/projects.png)
+
+This release candidate uses reduced-order vehicle dynamics and training values for mechanical joints. Hardware checks and independent modern vehicle measurements remain open.
+
+## Studio and transient engine controls
 
 - **Customize the instruments.** Open the sliders beside Live Engine State to choose three inspection shortcuts. Plot cylinder pressure, oil film or fuel flow as the engine runs.
 - **Try transient physics.** Under **Engine setup → Transient systems**, enable the extended solver. Change a needle ramp or sump baffle setting and inspect **Engineering data**. Choose turbocharging to observe rotor speed, pressure losses and compressor limits.
@@ -89,8 +108,8 @@ See [engine fidelity and limits](docs/engine.md), [vehicle dynamics](docs/vehicl
 | --- | --- |
 | `npm test` | Run the Node.js test suite. |
 | `npm run test:ui` | Exercise the interface in installed Chrome or [configure Edge](docs/setup.md#browser-tests). |
-| `npm run test:release` | Build the app and exercise dashboards, transient physics, panels, driving, brake service, replay, saved runs, validation and downloads. |
+| `npm run test:release` | Build the app and exercise dashboards, transient physics, panels, driving, brake service, replay, saved runs, project files, diagnostics, validation and offline reloads. |
 | `npm run build` | Generate the static app in `dist/`. |
 | `npm run preview` | Serve the current build locally. |
 
-[Release checks and browser results](docs/phase60.md#verification) · [Developer guide](docs/architecture.md) · [Documentation and phase index](docs/README.md) · [Engineering references](docs/references.md)
+[Release checks and browser results](docs/phase70.md#verification) · [Developer guide](docs/architecture.md) · [Documentation and phase index](docs/README.md) · [Engineering references](docs/references.md)
