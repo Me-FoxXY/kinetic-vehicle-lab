@@ -780,6 +780,7 @@ function updateUI() {
   const s = state,
     c = s.assembly.cylinders[selectedCylinder - 1],
     m = s.assembly.metrics;
+  updateTrend(s.simTime, s.config.model + "." + selectedCylinder, s, c);
   updateCycle(
     s,
     c,
@@ -1616,3 +1617,9 @@ const updateCycle = setupStudio((local) => {
 });
 
 workspace();
+import { trend, engineSignals } from "./trend.js";
+const updateTrend = trend(
+  "engine",
+  document.querySelector(".instrument-panel"),
+  engineSignals,
+);

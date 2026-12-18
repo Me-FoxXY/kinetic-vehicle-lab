@@ -1,0 +1,99 @@
+.studio .trend {
+  margin-top: 10px;
+  color: #65dac2;
+  background: linear-gradient(160deg, #121f22, #0c1215);
+  border: 1px solid #83c7ca26;
+  border-radius: 8px;
+  padding: 7px 8px;
+  font-variant-numeric: tabular-nums;
+}
+.studio .trend header,
+.studio .trend > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.studio .trend select {
+  font-size: 12px;
+  font-weight: 500;
+  max-width: 61%;
+  color: #edf6f7;
+  background-color: transparent;
+  border: none;
+  padding: 4px 16px 4px 0;
+  background-position: right 2px center;
+}
+.studio .trend option {
+  background: #151d20;
+}
+.studio .trend b {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.studio .trend svg {
+  display: block;
+  width: 100%;
+  height: 48px;
+  margin: 3px 0;
+}
+.studio #vehicle-trend svg {
+  height: 114px;
+}
+.studio .trend > div {
+  font-size: 10.5px;
+  color: #a3b9bf;
+}
+.studio #vehicle-tabs button {
+  padding-inline: 1px;
+  font-size: 11px;
+}
+.studio.hide-trend #engine-trend,
+.studio[data-workspace="explore"] #engine-trend {
+  display: none;
+}
+.studio #panel-layout fieldset {
+  display: flex;
+  gap: 4px;
+  margin: 12px 0 0;
+  padding: 8px 0 0;
+  border: 0;
+  min-width: 0;
+}
+.studio #panel-layout fieldset select {
+  min-width: 0;
+  flex: 1;
+  padding: 7px 16px 7px 6px;
+  background-position: right 5px center;
+  font-size: 12px;
+}
+.studio #panel-layout legend {
+  color: #b8c6ce;
+  font-size: 12px;
+}
+.studio :is(.road-right, .road-left, .view-panel, .instrument-panel).glass {
+  background: linear-gradient(150deg, #1c2429f7, #101417f7 75%);
+  box-shadow:
+    inset 0 1px #ebf9ff0a,
+    0 9px 26px #0002;
+  border-color: #abcad529;
+}
+.studio :is(.labs, .view-options) button.active {
+  background: linear-gradient(110deg, #633643, #37292f);
+  color: white;
+}
+.studio .labs button:focus-visible,
+.studio select:focus-visible,
+.studio button:focus-visible {
+  outline: 2px solid #72dec9;
+  outline-offset: -2px;
+}
+.studio #vehicle-tabs button[aria-pressed="true"] {
+  background: #27443f;
+  color: #b4ffeb;
+}
+@media (max-height: 760px) {
+  .studio #engine-trend svg {
+    height: 30px;
+  }
+}

@@ -395,11 +395,13 @@ export function navigation() {
           title,
           description,
           drawer(button, g),
-          g.id === "maps"
-            ? "lambda fuel map ignition feedback sensors boost"
-            : g.id === "brake-bay"
-              ? "disc pad caliper replace measure service"
-              : "",
+          g.id === "panel-controls"
+            ? "open hood bonnet doors interior body panels"
+            : g.id === "maps"
+              ? "lambda fuel map ignition feedback sensors boost"
+              : g.id === "brake-bay"
+                ? "disc pad caliper replace measure service"
+                : "",
           lab,
         );
         for (const range of g.querySelectorAll("input[type=range]")) {
