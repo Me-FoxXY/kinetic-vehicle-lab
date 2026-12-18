@@ -130,10 +130,16 @@ export function vehiclePanel() {
       return;
     }
     if (page === "Wheels") {
-      put(header, "TYRE CONTACT");
+      const bike = p.architecture === "Motorcycle";
+      put(header, bike ? "SINGLE TRACK · CONTACT" : "TYRE CONTACT");
       for (const [i, a] of w.entries()) {
         const cells = table.rows[i + 1].cells;
-        put(cells[1], fmt(a.load, 0));
+        table.rows[i + 1].hidden = bike && i % 2 === 1;
+        put(cells[0], bike ? (i < 2 ? "Front" : "Rear") : names[i]);
+        put(
+          cells[1],
+          fmt(a.load + (bike && i % 2 === 0 ? w[i + 1].load : 0), 0),
+        );
         put(cells[2], fmt(a.slip * 100, 0) + "%");
         cells[2].classList.toggle("warning", Math.abs(a.slip) > 0.15);
         put(cells[3], fmt(a.compression * 1000, 0) + " mm");

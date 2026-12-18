@@ -1,3 +1,5 @@
+import { Scene } from "three";
+import { roadScene } from "../src/road-scene.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Vehicle, defaultsRoad } from "../src/physics/vehicle.js";
@@ -117,4 +119,27 @@ test("All environments produce bounded contact and use track geometry", () => {
     trackHeight({ ...p, course: "Suspension rig", obstacle: 100 }, 12, 1) >
       0.09,
   );
+});
+
+test("Drivetrain poses and advanced road environments render with finite transforms", () => {
+  const rig = roadScene(new Scene());
+  try {
+    const v = new Vehicle({}, { ...p, throttle: 40 });
+    for (let i = 1; i <= 6; i++) {
+      v.configure({ gear: i, auto: false });
+      v.advance(0.01);
+      rig.update(v.snapshot(), true);
+      assert.ok(v.hydraulic.memberAngles.every(Number.isFinite));
+    }
+    for (const course of Object.keys(environments)) {
+      v.configure({ course, view: "Body" });
+      rig.update(v.snapshot(), false);
+      rig.world.updateMatrixWorld(true);
+      rig.world.traverseVisible((m) =>
+        assert.ok(m.matrixWorld.elements.every(Number.isFinite)),
+      );
+    }
+  } finally {
+    rig.dispose();
+  }
 });

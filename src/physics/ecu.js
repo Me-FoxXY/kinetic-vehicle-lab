@@ -1,3 +1,4 @@
+import { pressureCircuit } from "./network.js";
 export const speeds = [1000, 2250, 3500, 4750, 6000],
   loads = [0, 25, 50, 75, 100];
 export const tables = {
@@ -63,13 +64,20 @@ export function feedback(run, dt) {
       ? null
       : (f.lambda ?? measured) + alpha * (measured - (f.lambda ?? measured));
   f.knock += alpha * (run.worstKnock - f.knock);
-  f.pressure += alpha * (Math.max(0, run.spool + p.pressureBias) - f.pressure);
+  const input = pressureCircuit(run.spool, p.loom);
+  f.pressure +=
+    alpha *
+    (Math.max(0, (input.measured ?? run.spool) + p.pressureBias) - f.pressure);
   if (!p.ecu || !p.feedbackEnabled || run.stopped || run.rpm < 600) return;
   if (p.model !== "D4" && f.lambda !== null && !run.limiter) {
     const error = f.lambda - p.lambdaTarget;
     f.trim = bound(f.trim + dt * 85 * error, -20, 20);
   }
   f.retard = bound(f.retard + dt * (f.knock > 0.85 ? 24 : -3), 0, 12);
+  if (!input.valid) {
+    f.boostTrim = 0;
+    return;
+  }
   const error = run.systems.request - f.pressure;
   f.boostTrim =
     p.induction === "turbo" && run.systems.request > 0

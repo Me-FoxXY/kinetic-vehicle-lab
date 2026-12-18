@@ -479,6 +479,14 @@ export function coachwork(
   const leftPivot = hinge("Left door", leftDoor, 0.845, 0.63, 0.81);
   const rightPivot = hinge("Right door", rightDoor, -0.845, 0.63, 0.81);
   const hoodPivot = hinge("Bonnet", bonnet, 0, 0.8, 0.89);
+  const bed = group(shell);
+  box(bed, rubber, 0, 0.857, -1.55, 1.47, 0.04, 1.01);
+  for (const sign of [-1, 1])
+    box(bed, paint, sign * 0.755, 0.963, -1.55, 0.11, 0.24, 1.11);
+  box(bed, paint, 0, 0.96, -2.067, 1.56, 0.24, 0.08);
+  for (let i = -5; i <= 5; i++)
+    box(bed, graphite, i * 0.122, 0.894, -1.56, 0.038, 0.028, 0.89);
+  batchRigid(bed);
   const battery = group(shell);
   box(battery, graphite, 0, 0.458, 1.38, 0.614, 0.243, 0.55, 0.052);
   box(battery, alloy, 0, 0.579, 1.38, 0.558, 0.03, 0.443, 0.015);
@@ -558,6 +566,85 @@ export function coachwork(
     return mesh;
   });
   const matrix = new T.Matrix4();
+  const roadside = new T.InstancedMesh(
+    new T.BoxGeometry(),
+    mat(0xffffff, 0.12, 0.68),
+    800,
+  );
+  posts.add(roadside);
+  const tone = new T.Color();
+  function furnish(p, base) {
+    let count = 0;
+    function block(x, y, z, w, h, d, color) {
+      roadside.setMatrixAt(
+        count,
+        matrix.makeScale(w, h, d).setPosition(x, y, z),
+      );
+      roadside.setColorAt(count++, tone.setHex(color));
+    }
+    for (let z = -144; z < 144; z += 12)
+      for (const side of [-1, 1]) {
+        const station = base + z,
+          middle = centerline(p.course, station);
+        const floor = trackHeight(p, station, middle + side * 6);
+        const seed = Math.abs(Math.sin(station * 1.15 + side));
+        if (p.course === "Urban") {
+          const levels = 2 + Math.round(4 * seed);
+          const x = middle + side * 11.5;
+          block(
+            x,
+            floor + levels * 1.55,
+            z,
+            8,
+            levels * 3.1,
+            10,
+            seed > 0.55 ? 0x647589 : 0x908884,
+          );
+          for (let j = 0; j < levels; j++)
+            block(
+              x - side * 4.02,
+              floor + j * 3.1 + 1.63,
+              z,
+              0.06,
+              1.37,
+              8.7,
+              0x263d51,
+            );
+          block(middle + side * 6.5, floor + 0.05, z, 1.8, 0.16, 12, 0xa4a5a2);
+        } else if (p.course === "Highway") {
+          block(middle + side * 5.7, floor + 0.37, z, 0.3, 0.74, 12, 0x858d94);
+          block(middle + side * 2.4, floor + 0.014, z, 0.11, 0.02, 6, 0xe5e6d9);
+        } else if (p.course === "Wind tunnel") {
+          block(side * 6.2, 2.75, z, 0.45, 5.5, 12, 0x536370);
+          for (let j = 0; j < 4; j++)
+            block(side * 5.96, 1 + j, z, 0.04, 0.065, 12, 0x88e7ea);
+        } else if (p.course === "Mountain" || p.course === "Off-road") {
+          block(
+            middle + side * (10 + seed * 3),
+            floor + 1.7,
+            z,
+            0.5,
+            4,
+            0.5,
+            0x584133,
+          );
+          block(
+            middle + side * (10 + seed * 3),
+            floor + 4,
+            z,
+            2.8,
+            3 + seed * 3,
+            2.8,
+            0x31513c,
+          );
+        }
+      }
+    roadside.count = count;
+    roadside.visible = count > 0;
+    roadside.instanceMatrix.needsUpdate = true;
+    if (roadside.instanceColor) roadside.instanceColor.needsUpdate = true;
+    roadside.computeBoundingSphere();
+  }
   const arrows = [
     0xff9739, 0x65dfc6, 0x88c7ff, 0x88c7ff, 0x88c7ff, 0x88c7ff,
   ].map((color) => {
@@ -568,15 +655,34 @@ export function coachwork(
   function update(s) {
     const p = s.p;
     const cockpit = p.view === "Cockpit";
-    shell.visible = p.view === "Body" || p.view === "Chase";
+    shell.visible =
+      p.architecture !== "Motorcycle" &&
+      (p.view === "Body" || p.view === "Chase");
     battery.visible =
       p.propulsion === "Electric" && s.panels?.bonnet.angle > 0.01;
     leftPivot.rotation.y = -(s.panels?.left.angle ?? 0);
     rightPivot.rotation.y = s.panels?.right.angle ?? 0;
     hoodPivot.rotation.x = -(s.panels?.bonnet.angle ?? 0);
+    bed.visible = p.architecture === "Pickup";
+    wing.visible = ["Coupe", "Supercar", "Sports sedan"].includes(
+      p.architecture,
+    );
     wing.rotation.x =
       p.dynamics === "Advanced" ? (p.wingAngle * Math.PI) / 180 : 0;
-    shell.scale.set(p.track / 1.64, 1, p.wheelbase / 2.72);
+    const roofScale = {
+      SUV: 1.22,
+      Pickup: 1.18,
+      Hatchback: 1.11,
+      "Sports sedan": 1.06,
+      Electric: 1.07,
+      Hybrid: 1.09,
+      Supercar: 0.93,
+    };
+    shell.scale.set(
+      Math.max(0.1, p.track / 1.64),
+      roofScale[p.architecture] ?? 1,
+      p.wheelbase / 2.72,
+    );
     shell.position.z = p.wheelbase * (0.5 - p.front / 100);
     tail.color.setHex(p.brake > 0 ? 0xff5665 : 0xc71430);
     cockpitView.update(s);
@@ -644,6 +750,7 @@ export function coachwork(
       }
       posts.position.set(-s.y, 0, base - s.x);
       if (dirty) {
+        furnish(p, base);
         for (let i = 0; i < 48; i++) {
           const z = (Math.floor(i / 2) - 12) * 12;
           const y = centerline(p.course, base + z) + (i % 2 ? -5.3 : 5.3);

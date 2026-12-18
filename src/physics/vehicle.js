@@ -52,7 +52,7 @@ import {
 const G = 9.80665,
   rad = Math.PI / 180,
   rpmToRad = Math.PI / 30,
-  wheelI = 1.55;
+  defaultWheelI = 1.55;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const wrap = (a) => a % (2 * Math.PI);
 export const ratios = [0, 3.6, 2.23, 1.56, 1.19, 0.96, 0.78];
@@ -113,7 +113,7 @@ export function tyre(vx, vy, surface, load, mu) {
 }
 // Opposing wheel moments are bounded by the angular momentum available.
 function afterBrake(w, drive, dt) {
-  const free = w.free + (drive * dt) / wheelI;
+  const free = w.free + (drive * dt) / w.inertia;
   return free - clamp(free, -w.resistance, w.resistance);
 }
 function roadProfile(d) {
@@ -175,6 +175,7 @@ export class Vehicle {
     this.braking = false;
     this.bumpAt = Infinity;
     this.wheels = Array.from({ length: 4 }, (_, i) => ({
+      inertia: p.architecture === "Motorcycle" ? 0.34 : defaultWheelI,
       parts: brakeSet(),
       temperature: p.air,
       brakeTemp: p.air,
@@ -339,6 +340,8 @@ export class Vehicle {
       ws = this.wheels;
     this.time += dt;
     movePanels(this, dt);
+    const bike = p.architecture === "Motorcycle";
+    const wheelI = ws[0].inertia;
     const advanced = p.dynamics === "Advanced";
     const automatic =
       advanced &&
@@ -410,6 +413,13 @@ export class Vehicle {
     if (advanced) this.rack = rack(this, dt);
     else this.steering += clamp(p.steer - this.steering, -dt * 85, dt * 85);
     const angles = ackermann(this.steering, p.wheelbase, p.track);
+    if (bike) {
+      // Transient countersteer as the rider starts the lean.
+      const nudge =
+        clamp((p.steer - this.steering) * 0.6, -3, 3) *
+        Math.min(1, Math.abs(this.u) / 8);
+      angles.fill((this.steering - nudge) * rad);
+    }
     const speed = Math.hypot(this.u, this.v);
     const q =
       0.5 * 1.225 * (293.15 / (p.air + 273.15)) * speed * speed * p.area;
@@ -430,7 +440,7 @@ export class Vehicle {
       mp = 0,
       mr = 0;
     if (advanced) {
-      const body = hull(this);
+      const body = bike ? { force: 0, moment: 0 } : hull(this);
       this.hullLoad = body.force;
       this.rollover ||= Math.cos(this.roll) < 0;
       fz += body.force;
@@ -516,6 +526,14 @@ export class Vehicle {
         wheelSetup(p, i, w.compression, angles[i] ?? 0, this.roll),
       );
       if (advanced) corner(p, w, x, y, front);
+      if (bike) {
+        w.steer = angles[i] ?? 0;
+        w.camber = 0;
+        w.offset = 0;
+        w.lateral = 0;
+        w.station = x;
+        w.bump = 0;
+      }
       w.offRoad = verge(p, station, lateral);
       w.wet = sector(p.course, station) === "Wet strip";
       w.mu =
@@ -640,6 +658,7 @@ export class Vehicle {
       }
     }
     let transmitted = this.transfer;
+    if (!automatic && this.hydraulic.gear) this.hydraulic = newDrive();
     if (automatic) {
       this.transfer = fluidDrive(
         this.hydraulic,
@@ -702,7 +721,9 @@ export class Vehicle {
       );
     for (const w of ws) w.rotation = wrap(w.rotation + w.omega * dt);
     this.lifted = ws.reduce((n, w) => n + Number(w.load === 0), 0);
-    this.flight = this.lifted === 4 && !this.hullLoad ? this.flight + dt : 0;
+    if (bike) this.lifted /= 2;
+    this.flight =
+      this.lifted === (bike ? 2 : 4) && !this.hullLoad ? this.flight + dt : 0;
     const dragFactor = !advanced && speed > 0 ? this.drag / speed : 0;
     for (const w of ws) w.hubZ += dt * w.hubRate;
     this.ax = (fx - dragFactor * this.u - gradeForce) / p.mass;
@@ -712,10 +733,14 @@ export class Vehicle {
       ((mp + p.cg * (fx + (this.airflow?.drag ?? 0))) /
         (sprung * p.wheelbase ** 2 * 0.22)) *
       dt;
-    this.droll +=
-      ((mr + p.cg * (fy - (this.airflow?.side ?? 0))) /
-        (sprung * p.track ** 2 * 0.18)) *
-      dt;
+    if (bike) {
+      const target = clamp(-Math.atan2(this.ay, G), -0.88, 0.88);
+      this.droll += dt * (65 * (target - this.roll) - 13 * this.droll);
+    } else
+      this.droll +=
+        ((mr + p.cg * (fy - (this.airflow?.side ?? 0))) /
+          (sprung * p.track ** 2 * 0.18)) *
+        dt;
     this.z += this.dz * dt;
     this.pitch += this.dpitch * dt;
     this.roll += this.droll * dt;

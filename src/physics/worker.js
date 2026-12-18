@@ -9,6 +9,9 @@ let run = new EngineRun(),
   published;
 onmessage = ({ data: { type, value } }) => {
   switch (type) {
+    case "clearCodes":
+      run.freezeFrame = null;
+      break;
     case "service":
       run.service(value);
       if (run.stopped) running = false;
