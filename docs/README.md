@@ -12,6 +12,7 @@
 | Understand calculated pressure, combustion, lubrication and component loads | [Engine model and limits](engine.md) |
 | Drive a vehicle, change propulsion or inspect brakes | [Drivetrain and vehicle](vehicle.md) |
 | Set up a wheel, profile cameras or study suspension response | [Vehicle engineering](vehicle-engineering.md) |
+| Run handling tests, compare traces or check sensor data | [Road tests and measurements](road-tests.md) |
 | Compare torque curves, run a study or read CSV units | [Dyno, analysis and data export](analysis.md) |
 | Trace a reading from the physics worker to the screen | [Architecture and development](architecture.md) |
 | Find background material for the models | [Engineering references](references.md) |
@@ -23,11 +24,11 @@
 - **Dynamometer calibration** — [import eight synthetic V12 readings](analysis.md#try-a-calibration-file) and compare fit and check errors.
 - **Road testing** — [drive a course](vehicle.md#driving), then export the [wheel and road measurements](analysis.md#choosing-an-export).
 
-[Proposed phases 46–50](roadmap.md) cover handling tests, comparison, durability, validation and release checks.
+[Release checks](roadmap.md) include the tested browsers, performance results, reproduction steps and outstanding physical checks.
 
 ## Phase index
 
-The guides group the first 45 development phases by topic. Use this table to find a phase by number.
+The guides group the first 50 development phases by topic. Use this table to find a phase by number.
 
 | Phase | Topic |
 | --- | --- |
@@ -76,3 +77,8 @@ The guides group the first 45 development phases by topic. Use this table to fin
 | 43 | [Gamepad and steering wheel](vehicle-engineering.md#controller-setup) |
 | 44 | [Tyres and suspension](vehicle-engineering.md#tyres-and-suspension) |
 | 45 | [Elevation, bank and contact geometry](vehicle-engineering.md#track-geometry) |
+| 46 | [Handling tests](road-tests.md#handling-tests) |
+| 47 | [Saved runs and comparison](road-tests.md#saved-runs) |
+| 48 | [Driveline durability](road-tests.md#driveline-durability) |
+| 49 | [Sensor validation](road-tests.md#sensor-validation) |
+| 50 | [Release checks and browser results](roadmap.md) |

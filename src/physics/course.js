@@ -138,16 +138,33 @@ export function roadHeight(course, x) {
     ? 0.009 * (1 - Math.cos(((x - 99) * Math.PI * 2) / 3))
     : 0;
 }
-export function startTrial(car, type) {
-  const p = car.p;
-  const corner = type === "Corner";
-  car.configure({
+export const tests = {
+  Brake: "Braking",
+  Corner: "Cornering",
+  Skidpad: "Skidpad",
+  Slalom: "Slalom",
+  Coast: "Coast-down",
+  Split: "Split grip",
+};
+
+export function trialSetup(type) {
+  if (!Object.hasOwn(tests, type)) throw new Error("Unknown driving test");
+  return {
     auto: false,
     gear: 0,
-    brake: corner ? 0 : 85,
     throttle: 0,
-    steer: corner ? 3 : 0,
-  });
+    brake: type === "Brake" || type === "Split" ? 85 : 0,
+    steer: type === "Corner" ? 3 : 0,
+    ...(type === "Brake" ? {} : { course: "Bench" }),
+    ...(["Skidpad", "Slalom", "Coast", "Split"].includes(type)
+      ? { bank: 0, grade: 0 }
+      : {}),
+  };
+}
+
+export function startTrial(car, type) {
+  const p = car.p;
+  car.configure(trialSetup(type));
   car.u = p.testSpeed / 3.6;
   for (const w of car.wheels) {
     w.radius = p.radius + 0.016 - w.load / ((240000 * p.pressure) / 230);
@@ -156,26 +173,83 @@ export function startTrial(car, type) {
   car.trial = {
     type,
     start: p.testSpeed,
+    entry: { ...p, engine: car.engine.config.model },
+    radius: Math.max(15, car.u ** 2 / (0.55 * 9.80665)),
+    spacing: Math.max(12, car.u * 1.2),
     peakG: 0,
     peakRoll: 0,
+    peakYaw: 0,
+    peakError: 0,
     elapsed: 0,
     distance: 0,
     complete: false,
     timeout: false,
+    interrupted: false,
   };
+}
+export function interruptTrial(car) {
+  const t = car.trial;
+  if (!t || t.complete) return;
+  t.interrupted = t.complete = true;
+  if (t.type === "Skidpad" || t.type === "Slalom") car.p.steer = 0;
+}
+const deg = 180 / Math.PI;
+// Apply only a road-wheel command. The steering rack, tyres and chassis
+// determine the actual path, including any departure from the target circle.
+export function trialDriver(car) {
+  const t = car.trial;
+  if (!t || t.complete) return;
+  if (t.type === "Skidpad") {
+    const a = Math.atan2(car.x, t.radius - car.y);
+    const error = Math.hypot(car.x, car.y - t.radius) - t.radius;
+    t.peakError = Math.max(t.peakError, Math.abs(error));
+    const heading = Math.atan2(Math.sin(a - car.yaw), Math.cos(a - car.yaw));
+    const feed = Math.atan(car.p.wheelbase / t.radius);
+    const look = Math.max(4, Math.abs(car.u) * 0.65);
+    car.p.steer = Math.max(
+      -30,
+      Math.min(
+        30,
+        deg * (feed + 0.6 * heading + 0.45 * Math.atan(error / look)),
+      ),
+    );
+  } else if (t.type === "Slalom") {
+    const amplitude =
+      Math.atan((4.4 * car.p.wheelbase) / (t.start / 3.6) ** 2) * deg;
+    car.p.steer = amplitude * Math.sin((Math.PI * car.distance) / t.spacing);
+  }
+}
+// Right half of the test surface has 35% grip. Evaluate world position,
+// so a yawing wheel crossing the centreline changes grip.
+export function splitGrip(car, lateral) {
+  const t = car.trial;
+  return t?.type === "Split" && !t.complete && lateral < 0 ? 0.35 : 1;
 }
 export function sampleTrial(car) {
   const t = car.trial;
   if (!t || t.complete) return;
-  const corner = t.type === "Corner";
+  const turning =
+    t.type === "Corner" || t.type === "Skidpad" || t.type === "Slalom";
   t.peakG = Math.max(
     t.peakG,
-    (corner ? Math.abs(car.ay) : Math.max(0, -car.ax)) / 9.80665,
+    (turning ? Math.abs(car.ay) : Math.max(0, -car.ax)) / 9.80665,
   );
-  t.peakRoll = Math.max(t.peakRoll, (Math.abs(car.roll) * 180) / Math.PI);
+  t.peakRoll = Math.max(t.peakRoll, Math.abs(car.roll) * deg);
+  t.peakYaw = Math.max(t.peakYaw, Math.abs(car.rate) * deg);
   t.elapsed = car.time;
   t.distance = car.distance;
-  t.timeout = car.time >= 30;
-  t.complete =
-    t.timeout || (corner ? car.time >= 4 : Math.hypot(car.u, car.v) < 0.1);
+  const stopped = Math.hypot(car.u, car.v) < 0.1;
+  const reached =
+    t.type === "Skidpad"
+      ? car.distance >= Math.PI * t.radius
+      : t.type === "Slalom"
+        ? car.distance >= 6 * t.spacing
+        : t.type === "Coast"
+          ? car.time >= 10 || stopped
+          : t.type === "Corner"
+            ? car.time >= 4
+            : stopped;
+  t.timeout = !reached && (car.time >= 30 || stopped);
+  t.complete = t.timeout || reached;
+  if (t.complete && ["Skidpad", "Slalom"].includes(t.type)) car.p.steer = 0;
 }

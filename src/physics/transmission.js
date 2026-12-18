@@ -6,6 +6,8 @@ export const gearboxDefaults = {
   syncTorque: 60,
   clutchCooling: 100,
   clutchWear: 0,
+  oilCooling: 100,
+  wearRate: 0.1,
   cvtTarget: 4200,
 };
 export function gearbox(p) {
@@ -124,13 +126,16 @@ export function outgoingImpulse(
   );
   return b.secondary * ratio * eta;
 }
+export const clutchCapacity = 4200;
 export function clutchHeat(car, power, dt) {
   const { box: b, p } = car;
   car.heat += power * dt;
   const cooling = ((18 + 1.8 * Math.abs(car.u)) * p.clutchCooling) / 100;
-  b.temperature += (dt * (power - cooling * (b.temperature - p.air))) / 4200;
+  const rejected = cooling * (b.temperature - p.air);
+  b.temperature += (dt * (power - rejected)) / clutchCapacity;
   b.fade = clamp(1 - (b.temperature - 220) / 240, 0.2, 1);
   if (b.temperature >= 380) b.fault = "Clutch overheated";
+  return rejected;
 }
 
 // Open belt pitch geometry. Solve the common belt length at the requested ratio.

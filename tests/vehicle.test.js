@@ -19,16 +19,28 @@ test("brake hold on a grade needs sufficient torque and tyre friction", () => {
   assert.ok(ice.u < -0.1);
 });
 test("simultaneous throttle and braking can hold the wheels while the clutch heats", () => {
-  const car = new Vehicle(
-    {},
-    { brake: 100, throttle: 35, brakeMax: 2600, capacity: 180, ratio1: 3.3 },
-  );
+  const settings = {
+    brake: 100,
+    throttle: 35,
+    brakeMax: 2600,
+    capacity: 180,
+    ratio1: 3.3,
+  };
+  // Isolate the rated torque limit from the slip-work wear model.
+  const car = new Vehicle({}, { ...settings, wearRate: 0 });
   car.advance(0.75);
   near(car.ratio, 3.3);
   near(car.u, 0);
   near(car.wheels[2].omega, 0);
   near(car.wheelTorque, 180 * 3.3 * 3.42 * 0.93);
   assert.ok(car.heat > 0 && car.slipRPM > 0);
+  const wearing = new Vehicle({}, settings);
+  wearing.advance(0.75);
+  const expectedWear = (wearing.heat / 1e6) * wearing.p.wearRate;
+  near(wearing.driveHeat.wearPct, expectedWear, 1e-9);
+  assert.ok(wearing.wheelTorque < car.wheelTorque);
+  // The torque uses wear at the start of the final integration substep.
+  near(wearing.wheelTorque, car.wheelTorque * (1 - expectedWear / 100), 0.001);
 });
 const rolling = (speed, settings = {}) => {
   const r = new Vehicle({}, { auto: false, gear: 0, ...settings });

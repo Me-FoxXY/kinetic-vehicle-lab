@@ -43,6 +43,14 @@ On Windows, you can double-click **Start Simulator.cmd** after cloning. It insta
 - Open the [two-channel oscilloscope](docs/user-guide.md#oscilloscope-and-fault-replay) to trace a fault and replay the corresponding 3D state.
 - Run [Convergence](docs/analysis.md#convergence-and-energy-balance) to compare three crank-angle resolutions and check energy accounting. Use Calibration for measured torque data.
 
+## Compare two road tests
+
+[Run the dry and rain braking example](docs/road-tests.md#reproduce-the-braking-comparison) to save a baseline and compare distance, speed, lateral acceleration and energy. The same panel accepts [sensor recordings with units](docs/road-tests.md#sensor-validation) and reports bias, MAE and RMSE on an independent check run.
+
+![Two simulated braking traces and their stopping distances](docs/run-comparison.png)
+
+Try the [skidpad, slalom, coast-down and split-grip tests](docs/road-tests.md#handling-tests). For a powered run, inspect [clutch wear and driveline heat](docs/road-tests.md#driveline-durability) over repeated launches.
+
 ## Workspaces
 
 | Workspace | What to try |
@@ -69,7 +77,8 @@ See [engine fidelity and limits](docs/engine.md), [vehicle dynamics](docs/vehicl
 | --- | --- |
 | `npm test` | Run the Node.js test suite. |
 | `npm run test:ui` | Exercise the interface in installed Chrome or [configure Edge](docs/setup.md#browser-tests). |
+| `npm run test:release` | Build the app and exercise driving, brake service, replay, saved runs, validation and downloads. |
 | `npm run build` | Generate the static app in `dist/`. |
 | `npm run preview` | Serve the current build locally. |
 
-[Developer guide](docs/architecture.md) · [Documentation and phase index](docs/README.md) · [Engineering references](docs/references.md)
+[Release checks and browser results](docs/roadmap.md) · [Developer guide](docs/architecture.md) · [Documentation and phase index](docs/README.md) · [Engineering references](docs/references.md)

@@ -2,7 +2,8 @@ import "./labs.css";
 import { driverInput } from "./driver-input.js";
 import { profiler } from "./vehicle-profile.js";
 import { vehiclePanel } from "./vehicle-panel.js";
-import { centerline, sector } from "./physics/course.js";
+import { runPanel } from "./run-panel.js";
+import { centerline, sector, trialSetup } from "./physics/course.js";
 import { sequence, corners, gauges } from "./physics/brake-service.js";
 import { analysisPanel } from "./analysis-panel.js";
 import { dynoPanel, download } from "./dyno-panel.js";
@@ -68,7 +69,9 @@ const groups = [
       ["efficiency", "Gear efficiency", 75, 100, 1, "%"],
       ["cvtTarget", "CVT full-load target", 2500, 5500, 100, "RPM"],
       ["syncTorque", "Synchronizer torque", 0, 100, 1, "N·m"],
-      ["clutchWear", "Clutch capacity loss", 0, 100, 1, "%"],
+      ["oilCooling", "Oil cooling", 0, 200, 5, "%"],
+      ["wearRate", "Wear per MJ", 0, 1, 0.01, "%"],
+      ["clutchWear", "Initial clutch wear", 0, 100, 1, "%"],
       ["clutchCooling", "Clutch cooling", 0, 200, 5, "%"],
       ["capacity", "Clutch capacity", 100, 1000, 10, "N·m"],
     ],
@@ -209,8 +212,12 @@ export function setupLabs(
  <p id="profile-summary" class="hint" role="status"></p><div id="profile-output"></div></details>
  <details class="settings-group" id="road-trials"><summary>Driving tests</summary>
  ${slider(["testSpeed", "Entry speed", 30, 120, 5, "km/h"])}
- <p class="hint">Start a fresh run in neutral. Braking applies 85% pedal. Cornering holds 3° left for 4 s on the open bench. Results pause automatically.</p>
- <div class="lab-row"><button id="trial-stop">Braking run</button><button id="trial-turn">Cornering run</button></div></details>
+ <p class="hint">Start in neutral. Results pause automatically. Save before the next test. Changing the setup or driving inputs cancels scoring.</p>
+ <button id="road-runs" class="full-button">Save &amp; compare runs</button>
+ <p class="hint">85% braking or 3° steering for 4 s</p>
+ <div class="lab-row"><button id="trial-stop">Braking run</button><button id="trial-turn">Cornering run</button></div>
+ <p class="hint">Flat bench · half circle, six steering sweeps, 10 s coast or 35% right-side grip under braking.</p>
+ <div class="trial-grid"><button data-trial="Skidpad">Skidpad</button><button data-trial="Slalom">Slalom</button><button data-trial="Coast">Coast-down</button><button data-trial="Split">Split grip</button></div></details>
  <details class="settings-group" id="brake-bay"><summary>Workshop · brakes</summary>
  <p class="hint">Stop on the bench. Opening this bay shows the chassis. Remove the wheel, caliper, pads and disc in order. Install in reverse.</p>
  <div class="model-select"><label>Corner<select id="bay-wheel">${corners.map((c, i) => `<option value="${i}">${c}</option>`).join("")}</select></label>
@@ -235,6 +242,15 @@ export function setupLabs(
     { type: "module" },
   );
   const post = (type, value) => worker.postMessage({ type, value });
+  const runs = runPanel(
+    $("road"),
+    () => {
+      releaseInputs();
+      post("active", false);
+    },
+    () => post("active", road()),
+    () => post("capture"),
+  );
   const analysis = analysisPanel($("analysis"), (tune) => {
     show("engine");
     applyTune(tune);
@@ -463,7 +479,8 @@ export function setupLabs(
   function apply(values) {
     if (
       ["Chase", "Cockpit"].includes(values.view) &&
-      settings.course === "Bench"
+      settings.course === "Bench" &&
+      (!car?.trial || car.trial.complete)
     )
       values.course = "Straight";
     if (values.propulsion === "Electric" && settings.gear > 0) values.gear = 1;
@@ -499,19 +516,16 @@ export function setupLabs(
     apply({ testSpeed: Number(e.target.value) });
   function startTrial(type) {
     if (car?.locked) return;
-    const corner = type === "Corner";
-    settings = {
-      ...settings,
-      gear: 0,
-      auto: false,
-      course: corner ? "Bench" : settings.course,
-    };
+    const setup = trialSetup(type);
+    settings = { ...settings, ...setup };
     reset(type);
-    settings.brake = corner ? 0 : 85;
-    settings.steer = corner ? 3 : 0;
+    Object.assign(settings, setup);
     sync();
     $("road-drawer").hidden = true;
   }
+  const trialButtons = [...document.querySelectorAll("[data-trial]")];
+  for (const button of trialButtons)
+    button.onclick = () => startTrial(button.dataset.trial);
   $("trial-stop").onclick = () => startTrial("Brake");
   $("trial-turn").onclick = () => startTrial("Corner");
   function show(next) {
@@ -632,7 +646,18 @@ export function setupLabs(
           return { x, y: centerline(s.p.course, x) };
         })
       : [];
-    const plot = [...trail, ...ahead];
+    const trial = s.trial?.interrupted ? null : s.trial;
+    const arc =
+      trial?.type === "Skidpad"
+        ? Array.from({ length: 81 }, (_, i) => {
+            const a = (i * Math.PI) / 80;
+            return {
+              x: trial.radius * Math.sin(a),
+              y: trial.radius * (1 - Math.cos(a)),
+            };
+          })
+        : [];
+    const plot = [...trail, ...ahead, ...arc];
     const xx = plot.map((v) => v.x),
       yy = plot.map((v) => v.y),
       l = Math.min(...xx),
@@ -648,7 +673,20 @@ export function setupLabs(
       86 - (a.y - (b + t) / 2) * scale,
     ];
     ctx.clearRect(0, 0, c.width, c.height);
-    ctx.beginPath();
+    if (arc.length) {
+      ctx.beginPath();
+      for (const a of arc) ctx.lineTo(...point(a));
+      ctx.setLineDash([6, 5]);
+      ctx.strokeStyle = "#ffac66";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    if (trial?.type === "Split") {
+      const boundary = point({ x: 0, y: 0 })[1];
+      ctx.fillStyle = "#24577d77";
+      ctx.fillRect(0, boundary, c.width, c.height - boundary);
+    }
     for (let i = 1; i < ahead.length; i++) {
       const a = ahead[i],
         zone = sector(s.p.course, a.x);
@@ -673,8 +711,15 @@ export function setupLabs(
     ctx.arc(...point(s), 6, 0, 2 * Math.PI);
     ctx.fillStyle = "#ffc17d";
     ctx.fill();
-    $("path-caption").textContent =
-      "Path · " + f(s.distance, 0) + " m travelled";
+    $("path-caption").textContent = arc.length
+      ? "Target radius · " + f(trial.radius, 1) + " m"
+      : trial?.type === "Split"
+        ? "Blue · 35% grip"
+        : trial?.type === "Slalom"
+          ? "Sweep · " +
+            Math.min(6, 1 + Math.floor(trial.distance / trial.spacing)) +
+            " / 6"
+          : "Path · " + f(s.distance, 0) + " m travelled";
   }
   function render(s) {
     const drive = mode === "drivetrain",
@@ -723,8 +768,17 @@ export function setupLabs(
       $("focus-play").textContent = $("road-pause").textContent;
       $("focus-play").disabled = s.locked;
     }
+    if (
+      s.trial &&
+      !s.trial.interrupted &&
+      (s.trial.type === "Skidpad" || s.trial.type === "Slalom")
+    ) {
+      $("road-steer").value = p.steer;
+      $("val-steer").textContent = f(p.steer, 1) + " °";
+    }
     $("val-clutch").textContent = f(s.engagement * 100, 0) + " %";
     if (p.auto || p.assist) $("road-clutch").value = s.engagement * 100;
+    for (const button of trialButtons) button.disabled = s.locked;
     $("trial-stop").disabled = $("trial-turn").disabled = s.locked;
     if (!drive) updateVehicle(s);
     else {
@@ -814,6 +868,13 @@ export function setupLabs(
           row("Clutch", f(s.transfer, 0), "N·m") +
           row("Slip", f(s.slipRPM, 0), "RPM") +
           row("Friction heat", f(s.heat / 1000), "kJ") +
+          row("Gearbox oil", f(s.driveHeat.oilC, 2), "°C") +
+          row("Differential", f(s.driveHeat.diffC, 2), "°C") +
+          row(
+            "Clutch wear",
+            f(Math.min(100, p.clutchWear + s.driveHeat.wearPct), 4),
+            "%",
+          ) +
           row("Gear loss", f(s.loss / 1000, 2), "kW") +
           row("Prop shaft", f(s.outputRPM, 0), "RPM") +
           row(
@@ -847,6 +908,7 @@ export function setupLabs(
     if (mapVisible) path(s);
   }
   worker.onmessage = ({ data }) => {
+    if (data.type === "captured") return runs.receive(data);
     if (data.type === "download")
       return download("kinetic-road-test.csv", data.csv);
     requestAnimationFrame(() => post("drawn"));

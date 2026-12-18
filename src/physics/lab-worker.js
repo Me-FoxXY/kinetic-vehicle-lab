@@ -1,7 +1,11 @@
+import { captureRun } from "./road-data.js";
 import { startTrial } from "./course.js";
 import { Vehicle } from "./vehicle.js";
 import { sweep, tableCSV } from "./dyno.js";
-let workerTicks = 0;
+let workerTicks = 0,
+  entry,
+  scored,
+  trialRemainder = 0;
 let pending = false,
   car,
   active = false,
@@ -30,6 +34,27 @@ function record() {
     w = s.wheels;
   const row = {
     time_s: s.time,
+    entry_kmh: entry.entrySpeed,
+    entry_mass_kg: entry.mass,
+    entry_surface: entry.surface,
+    entry_weather: entry.weather,
+    entry_abs: Number(entry.abs),
+    entry_course: entry.course,
+    trial_timeout: Number(Boolean(s.trial?.timeout)),
+    trial_peak_yaw_deg_s: s.trial?.peakYaw,
+    skidpad_error_m: s.trial?.type === "Skidpad" ? s.trial.peakError : null,
+    energy_Wh: s.driveHeat.fuelWh + s.pack.usedWh - s.pack.recoveredWh,
+    fuel_Wh: s.driveHeat.fuelWh,
+    oil_gear_C: s.driveHeat.oilC,
+    diff_C: s.driveHeat.diffC,
+    clutch_wear_pct: Math.min(100, s.p.clutchWear + s.driveHeat.wearPct),
+    drive_loss_W: s.driveHeat.lossW,
+    mesh_loss_J: s.driveHeat.meshJ,
+    diff_bias_J: s.driveHeat.diffJ,
+    drive_heat_J: s.driveHeat.inputJ,
+    drive_stored_J: s.driveHeat.storedJ,
+    drive_cooled_J: s.driveHeat.cooledJ,
+    drive_residual_J: s.driveHeat.residualJ,
     distance_m: s.distance,
     grade_pct: s.courseState.grade,
     elevation_m: s.courseState.height,
@@ -152,6 +177,13 @@ onmessage = ({ data: { type, value } }) => {
       }
       workerTicks = 0;
       if (value.trial) startTrial(car, value.trial);
+      entry = {
+        ...car.p,
+        entrySpeed: car.u * 3.6,
+        engine: car.engine.config.model,
+      };
+      scored = null;
+      trialRemainder = 0;
       trace = [];
       next = 0.1;
       record();
@@ -180,6 +212,16 @@ onmessage = ({ data: { type, value } }) => {
     case "scale":
       scale = value;
       break;
+    case "capture":
+      try {
+        postMessage({
+          type: "captured",
+          run: scored ?? captureRun(trace, entry, car.trial),
+        });
+      } catch (error) {
+        postMessage({ type: "captured", error: error.message });
+      }
+      return;
     case "download":
       postMessage({
         type: "download",
@@ -196,15 +238,28 @@ setInterval(() => {
   if (!active || !car || !playing) return;
   const runningTrial = car.trial && !car.trial.complete;
   workerTicks++;
-  car.advance(dt * scale);
+  if (runningTrial) {
+    // Quantize the scripted input stream independently of browser scheduling.
+    trialRemainder += dt * scale;
+    while (trialRemainder >= 0.002 && !car.trial.complete) {
+      car.advance(0.002);
+      trialRemainder -= 0.002;
+      if (car.time + 1e-9 >= next && !car.trial.complete) {
+        record();
+        next += 0.1;
+      }
+    }
+  } else car.advance(dt * scale);
   if (runningTrial && car.trial.complete) {
     playing = false;
     record();
+    if (!car.trial.interrupted && !car.trial.timeout)
+      scored = captureRun(trace, entry, car.trial);
     next = car.time + 0.1;
     publish();
     return;
   }
-  if (car.time >= next) {
+  if (!runningTrial && car.time >= next) {
     record();
     next += 0.1;
   }

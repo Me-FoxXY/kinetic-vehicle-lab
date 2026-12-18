@@ -1,0 +1,153 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { chromium } from "playwright-core";
+import { preview } from "vite";
+
+const server = await preview({
+  preview: { host: "127.0.0.1", open: false, port: 0 },
+});
+let browser;
+try {
+  const channel = process.env.BROWSER_CHANNEL || "chrome";
+  browser = await chromium.launch({
+    channel,
+    args: ["--enable-unsafe-swiftshader"],
+  });
+  console.log(channel, browser.version());
+  const page = await browser.newPage({
+    viewport: { width: 1366, height: 900 },
+  });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const get = (s) => page.locator(s);
+  const click = (s) => get(s).click();
+  const select = (s, v) => get(s).selectOption(v);
+  const waitText = (s, value) =>
+    page.waitForFunction(
+      ([selector, expected]) =>
+        document.querySelector(selector)?.innerText.includes(expected),
+      [s, value],
+    );
+  async function csv(selector) {
+    const [file] = await Promise.all([
+      page.waitForEvent("download"),
+      click(selector),
+    ]);
+    assert.equal(await file.failure(), null);
+    return readFile(await file.path(), "utf8");
+  }
+  await page.goto(server.resolvedUrls.local[0]);
+  await click("button[data-lab=vehicle]");
+  await waitText("#road-state", "RPM");
+  await click("#road-setup");
+  await select("#option-propulsion", "Electric");
+  await get("#option-abs").check();
+  await click("#brake-bay summary");
+  for (const [part, action, message] of [
+    ["Wheel", "Remove", "Wheel removed"],
+    ["Caliper", "Remove", "Caliper removed"],
+    ["Pads", "Measure", "Pass"],
+    ["Pads", "Remove", "Pads removed"],
+    ["Pads", "Replace", "Replacement accepted"],
+    ["Pads", "Install", "Pads installed"],
+    ["Caliper", "Install", "Caliper installed"],
+    ["Wheel", "Install", "Assembly complete"],
+  ]) {
+    await select("#bay-part", part);
+    await click(`[data-service-brake="${action}"]`);
+    await waitText("#bay-note", message);
+    if (action === "Remove") assert.ok(await get("#go").isDisabled());
+  }
+  assert.ok(await get("#go").isEnabled());
+  await click("#close-road");
+  await select("#driving-camera", "Body");
+  await click("#go");
+  await page.waitForFunction(
+    () => Number(document.querySelector("#velocity").textContent) > 4,
+  );
+  await click("#monitor-open");
+  await click("#record");
+  await page.waitForFunction(
+    () => Number(document.querySelector("#seek-record").max) > 4,
+  );
+  await click("#record");
+  await click("#replay");
+  await waitText("#tape-state", "Replay");
+  await page.waitForFunction(
+    () => document.querySelector("#seek-record").valueAsNumber > 0,
+  );
+  await click("#live");
+  await click("#monitor-close");
+  await click("#hard-stop");
+  await page.waitForFunction(
+    () => Number(document.querySelector("#velocity").textContent) < 1,
+  );
+  const road = await csv("#log");
+  assert.match(road, /drive_residual_J/);
+  assert.ok(road.split("\n").length > 5);
+  console.log("Brake service, drive, replay and road CSV passed.");
+  async function brake(weather, n) {
+    await click("#open-trials");
+    await select("#option-weather", weather);
+    await click("#trial-stop");
+    await waitText("#live-road", "Brake · running");
+    await waitText("#live-road", "Brake · done");
+    await click("#open-trials");
+    await click("#road-runs");
+    await click("#run-save");
+    await waitText("#run-key", "#" + n + " · Brake");
+  }
+  await brake("dry", 1);
+  await click("#run-pin");
+  await click("#runs-close");
+  await click("#close-road");
+  await brake("rain", 2);
+  await waitText("#run-table", "10.21");
+  assert.equal(await get("#trace-chart polyline").count(), 2);
+  await select("#run-axis", "1");
+  await select("#run-signal", "ay_m_s2");
+  const trace = await csv("#run-download");
+  assert.ok(trace.startsWith("time_s,distance_m,speed_kmh"));
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(
+    await get("#runs").evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  );
+  await click("#sensor-panel summary");
+  await select("#run-select", "1");
+  await get("#sensor-delay").fill("50");
+  await get("#sensor-timing").setInputFiles("docs/examples/brake-timing.csv");
+  await waitText("#sensor-report", "Timing #1");
+  assert.ok(await get("#sensor-delay").isDisabled());
+  await select("#run-select", "2");
+  await get("#sensor-check").setInputFiles("docs/examples/brake-timing.csv");
+  await waitText("#sensor-message", "identical");
+  await get("#sensor-check").setInputFiles("docs/examples/brake-check.csv");
+  await waitText("#sensor-report", "Check #2");
+  await waitText("#sensor-report", "-0.4000");
+  const errorsCSV = await csv("#sensor-export");
+  assert.equal(errorsCSV.trim().split("\n").length, 17);
+  assert.match(errorsCSV, /"Check",2,"speed_kmh",50,27,0/);
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.reload();
+  await click("button[data-lab=vehicle]");
+  await click("#open-trials");
+  await click("#road-runs");
+  await waitText("#run-table", "10.21");
+  await click("#runs-close");
+  await click('[data-trial="Slalom"]');
+  await waitText("#live-road", "Slalom · running");
+  await click("#bump");
+  await waitText("#live-road", "cancelled");
+  await click("#open-trials");
+  await click("#road-runs");
+  await click("#run-save");
+  await waitText("#run-message", "uninterrupted");
+  assert.equal(await get("#run-select option").count(), 2);
+  assert.deepEqual(errors, []);
+  console.log(
+    "Pinned comparison, persistence, sensor checks, exports and rejection of interrupted tests passed.",
+  );
+} finally {
+  await browser?.close();
+  await server.close();
+}

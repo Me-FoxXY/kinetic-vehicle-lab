@@ -7,8 +7,8 @@ import {
   requestShift,
   updateGear,
   outgoingImpulse,
-  clutchHeat,
 } from "./transmission.js";
+import { heatState, drivelineHeat } from "./driveline-heat.js";
 import {
   chassis,
   controls,
@@ -32,6 +32,9 @@ import {
   verge,
   sector,
   trackHeight,
+  trialDriver,
+  interruptTrial,
+  splitGrip,
   sampleTrial,
 } from "./course.js";
 const G = 9.80665,
@@ -112,6 +115,7 @@ export class Vehicle {
     if (settings.transmission === "Manual") p.auto = false;
     if (!settings.transmission && !p.auto) p.transmission = "Manual";
     this.box = gearbox(p);
+    this.driveHeat = heatState(p);
     this.pack = newPack(p);
     this.locked = false;
     this.carriers = [0, 0];
@@ -186,6 +190,7 @@ export class Vehicle {
     }));
   }
   service(action) {
+    if (action.action !== "Measure") interruptTrial(this);
     return (this.serviceNote = serviceBrake(this, action));
   }
   enginePedal() {
@@ -196,14 +201,12 @@ export class Vehicle {
   }
   configure(changes) {
     if (
-      this.trial &&
-      !this.trial.complete &&
-      ["gear", "brake", "steer", "throttle", "transmission", "propulsion"].some(
-        (key) => key in changes,
+      Object.keys(changes).some(
+        (key) =>
+          key !== "view" && key !== "vectors" && changes[key] !== this.p[key],
       )
-    ) {
-      this.trial.complete = this.trial.interrupted = true;
-    }
+    )
+      interruptTrial(this);
     if (changes.transmission && changes.transmission !== this.p.transmission) {
       this.p.transmission = changes.transmission;
       this.shift = this.engagement = this.box.outgoing = this.box.overlap = 0;
@@ -240,6 +243,7 @@ export class Vehicle {
     if (changes.auto && this.p.gear < 1) this.configure({ gear: 1 });
   }
   bump() {
+    interruptTrial(this);
     this.bumpAt = this.distance + 1;
   }
   advance(seconds) {
@@ -283,6 +287,7 @@ export class Vehicle {
       drivenSpeed += w.share * w.omega;
       reflected += (w.share * w.share) / wheelI;
     }
+    trialDriver(this);
     controls(this, dt);
     for (const [i, w] of ws.entries()) {
       w.pedal =
@@ -294,6 +299,7 @@ export class Vehicle {
     }
     const electric = p.propulsion !== "Combustion";
     const assistTorque = electric ? stepMotor(this, drivenSpeed, dt) : 0;
+    const syncBefore = this.box.syncHeat;
     updateGear(this, dt, drivenSpeed);
     const box = this.box;
     const ratio = this.ratio * p.final,
@@ -320,7 +326,7 @@ export class Vehicle {
       p.capacity *
       this.traction *
       box.fade *
-      (1 - p.clutchWear / 100);
+      Math.max(0, 1 - (p.clutchWear + this.driveHeat.wearPct) / 100);
     const oldDrive = box.outgoing
       ? outgoingImpulse(
           this,
@@ -382,6 +388,7 @@ export class Vehicle {
     if (braking && !this.braking) this.brakeDistance = 0;
     this.braking = braking;
     this.brakeForce = 0;
+    let biasW = 0;
     for (let i = 0; i < 4; i++) {
       const w = ws[i],
         front = i < 2;
@@ -423,7 +430,9 @@ export class Vehicle {
           w.wet && p.weather === "dry" ? { ...p, weather: "rain" } : p,
           w,
           speed,
-        ) * (w.offRoad ? 0.45 : 1);
+        ) *
+        (w.offRoad ? 0.45 : 1) *
+        splitGrip(this, lateral);
       const c = Math.cos(w.steer),
         s = Math.sin(w.steer);
       const vx = u * c + v * s,
@@ -474,6 +483,10 @@ export class Vehicle {
             )
           : 0;
       w.biasTorque = coupling;
+      // Count each pair once. Integrate the torque over the mean relative
+      // speed of the coupling impulse, allowing for both wheel inertias.
+      if (i % 2 === 0)
+        biasW += coupling * (mate.omega - w.omega - (coupling * dt) / wheelI);
       const free = w.omega + ((coupling - w.fx * w.radius) * dt) / wheelI;
       const capacity = Math.max(
         0,
@@ -541,16 +554,14 @@ export class Vehicle {
     const oldRatio = gearRatio(p, box, box.outgoing) * p.final;
     const oldSlip =
       omega + ((torque - this.transfer) * dt) / inertia - oldRatio * out;
-    clutchHeat(
-      this,
+    const slipW =
       Math.abs(this.transfer * this.slipRPM * rpmToRad) +
-        Math.abs(box.secondary * oldSlip),
-      dt,
-    );
+      Math.abs(box.secondary * oldSlip);
     this.outputRPM = (out * p.final) / rpmToRad;
     this.loss =
       Math.abs((this.transfer * ratio - mechanical) * out) +
       Math.abs((box.secondary * oldRatio - oldDrive) * out);
+    drivelineHeat(this, slipW, biasW, box.syncHeat - syncBefore, dt);
     this.shaft = wrap(this.shaft + out * p.final * dt);
     this.input +=
       (this.shift >= 0.16 ? box.syncSpeed : ratio ? out * ratio : omega) * dt;

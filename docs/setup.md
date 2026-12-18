@@ -56,7 +56,7 @@ $env:BROWSER_CHANNEL = "msedge"
 npm.cmd run test:ui
 ```
 
-On a POSIX shell, use `BROWSER_CHANNEL=msedge npm run test:ui`. The browser channel applies only to the UI test. The server for this test starts automatically.
+On a POSIX shell, use `BROWSER_CHANNEL=msedge npm run test:ui`. The same browser channel applies to `npm run test:release`, which builds a production bundle and starts Vite preview on loopback for [end-to-end workflow checks](roadmap.md). Both tests start and stop their own server.
 
 ## Troubleshooting
 

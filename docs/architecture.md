@@ -53,6 +53,12 @@ The Body, Chase and Cockpit views skip posing the concealed engine and drawing t
 
 The [profiler](../src/vehicle-profile.js) suspends the active road worker and creates a temporary worker running a fixed coasting test. The frame observer samples the renderer after the main pass and includes mirror draws. Completion, cancellation and viewport changes remove the observer, terminate the temporary worker and restore the previous road session and quality mode.
 
+## Road tests and recorded data
+
+[Trial commands](../src/physics/course.js) change steering and pedals in the solver. The [road worker](../src/physics/lab-worker.js) accumulates scaled time into 2 ms chunks during scored tests. It records at 100 ms intervals and at completion, independently of rendering. It freezes a compact trace on a valid finish and returns it to the browser on request. A setup change that affects the simulation cancels the trial. Free driving retains the existing rolling log.
+
+[Driveline heat](../src/physics/driveline-heat.js) accumulates work at each mechanical integration step. The [run panel](../src/run-panel.js) overlays the saved measurements and manages local storage. [Road data](../src/physics/road-data.js) defines the compact trace schema, unit conversions and time interpolation. Measured CSV data stays in memory and never drives the simulated vehicle.
+
 ## Finding the implementation
 
 | Area | Source modules |

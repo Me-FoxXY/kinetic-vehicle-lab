@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
     "test:ui": "node tests/navigation.mjs",
+    "test:release": "npm run build && node tests/release.mjs",
     "test": "node --test tests/*.test.js"
   },
   "dependencies": {

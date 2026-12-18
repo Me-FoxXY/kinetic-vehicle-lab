@@ -29,7 +29,7 @@ Open **Drivetrain → Vehicle setup → Gearbox**. Use **Transmission** for clut
 
 The synchronizer matches a 0.015 kg·m² equivalent inertia against vehicle speed. Engagement requires less than 20 RPM mismatch and an input speed within the engagement window. For a fault demonstration, start a fresh manual test, set **Synchronizer torque** to zero, launch in first and request second while moving. A mismatch lasting 1.2 s trips **TR01** and interrupts engine torque. Restore synchronizer torque and **Reset test** before repeating.
 
-Clutch slip power heats a shared 4,200 J/K thermal mass. Cooling depends on speed and the **Clutch cooling** multiplier. **Clutch capacity loss** reduces available torque independently. Fade begins above 220 °C (**TR02**). Reaching 380 °C trips a latched overheat fault (**TR01**). A test reset replaces the assembly. These illustrative thresholds describe the simulation only.
+Clutch slip power heats a shared 4,200 J/K thermal mass. Cooling depends on speed and the **Clutch cooling** multiplier. **Initial clutch wear** reduces available torque. [Slip work, wear and cooling](road-tests.md#driveline-durability) evolve during the drive. Fade begins above 220 °C (**TR02**). Reaching 380 °C trips a latched overheat fault (**TR01**). A test reset replaces the assembly. These illustrative thresholds describe the simulation only.
 
 The model approximates synchronizer work against a prescribed output speed. It omits torque-converter fluid dynamics, CVT belt slip and separate clutch-pack temperatures. The DCT shares the schematic gear layout. Amber marks active gear pairs. The CVT view shows effective belt radii and tangent spans.
 
@@ -88,11 +88,13 @@ In **Vehicle**, choose **Chase** and **Test track** (called **Proving ground** i
 | 99–129 m | Raised cosine ribs, 18 mm high at 3 m spacing |
 | From 95 m | A varying grade of up to ±5 percentage points adds to the configured grade. Bends and a gradual banking transition begin at 135 m. |
 
-For a repeatable comparison, open **Tests** or **Vehicle setup → Driving tests**. Both buttons start a fresh vehicle in neutral with matching wheel speed and clear the previous road log. Export **CSV** before repeating. Choose the **Bench** course and zero grade to isolate changes in grip.
+For a repeatable comparison, open **Tests** or **Vehicle setup → Driving tests**. All six tests start a fresh vehicle in neutral with matching wheel speed and clear the previous road log. Export **CSV** before repeating. Choose the **Bench** course and zero grade to isolate changes in grip.
 
 1. Set **Entry speed** to 80 km/h, choose dry asphalt and enable ABS. Select **Braking run**. It applies 85% brake until speed falls below 0.1 m/s or 30 s elapse. Repeat in rain. The default electric chassis in the regression test stops in about 31.6 m dry and 41.8 m in rain. These are simulated examples.
 2. Select **Cornering run**. The course switches to the open bench. The driver requests 3° left for four seconds with no throttle. Compare peak lateral acceleration and roll with soft and stiff anti-roll bars. The car coasts, so speed decreases.
 3. The worker pauses at completion. Read distance, elapsed time, peak acceleration magnitude in g and peak absolute roll. Changing the drive controls during a test cancels the scored run. **Launch** from a completed neutral trial selects first gear. **Reset test** returns to rest.
+
+See [handling tests and run comparison](road-tests.md) for skidpad, slalom, coast-down and split-grip runs, saving a baseline and checking measured data.
 
 The road CSV adds gearbox type, shift error, clutch and synchronizer heat, outgoing torque, transmission fault, course section, test results, roll, yaw rate and per-wheel grip, wet contact, bar force and differential bias. Brake and cornering peaks are computed at integration steps. The CSV samples are less frequent.
 

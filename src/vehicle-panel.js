@@ -86,6 +86,10 @@ export function vehiclePanel() {
         ],
         ["Peak", `${fmt(t.peakG, 2)} g / ${fmt(t.peakRoll, 2)}°`],
       );
+    if (t?.type === "Skidpad")
+      values.push(["Radial error · peak", fmt(t.peakError, 2) + " m"]);
+    if (t?.type === "Split" || t?.type === "Slalom")
+      values.push(["Yaw · peak", fmt(t.peakYaw) + " °/s"]);
     if (p.course !== "Bench")
       values.push([
         c.offRoad ? "Off road" : "Track offset",
@@ -164,6 +168,18 @@ export function vehiclePanel() {
     } else {
       put(header, "POWERTRAIN");
       rows(details, [
+        ["Gearbox oil", fmt(s.driveHeat.oilC, 2) + " °C"],
+        ["Differential", fmt(s.driveHeat.diffC, 2) + " °C"],
+        ["Drive losses", fmt(s.driveHeat.lossW / 1000, 2) + " kW"],
+        ["Closure error", fmt(s.driveHeat.residualJ, 4) + " J"],
+        ["Stored heat", fmt(s.driveHeat.storedJ / 1000, 2) + " kJ"],
+        [
+          "Heat / rejected",
+          fmt(s.driveHeat.inputJ / 1000) +
+            " / " +
+            fmt(s.driveHeat.cooledJ / 1000) +
+            " kJ",
+        ],
         ["Gearbox", ev ? "Fixed" : p.transmission],
         ["Total power", fmt(s.combinedKW) + " kW"],
         [p.drive + " torque", fmt(s.wheelTorque, 0) + " N·m"],
@@ -172,6 +188,11 @@ export function vehiclePanel() {
           : [
               ["Engine torque", fmt(s.torque, 0) + " N·m"],
               ["Engine power", fmt(s.power) + " kW"],
+              [
+                "Clutch wear",
+                fmt(Math.min(100, p.clutchWear + s.driveHeat.wearPct), 4) +
+                  " %",
+              ],
               ["Clutch", fmt(s.box.temperature) + " °C"],
               ["Coolant", fmt(s.engine.thermal.coolant - 273.15) + " °C"],
             ]),

@@ -1,0 +1,165 @@
+.trial-grid,
+.run-import {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin: 8px 0;
+}
+#runs {
+  width: min(760px, 94vw);
+  max-height: 90dvh;
+  margin: auto;
+  padding: 22px;
+  border-radius: 15px;
+  border: 1px solid #354045;
+  background: #13191c;
+  color: #eaf1f1;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 22px 90px #000a;
+}
+#runs::backdrop {
+  background: #020507c9;
+}
+#runs header,
+.run-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+#runs h2 {
+  font-weight: 550;
+  font-size: 22px;
+  margin: 0;
+}
+#runs small {
+  color: #8fa1ab;
+  font-size: 10px;
+  letter-spacing: 2px;
+}
+.run-bar {
+  justify-content: flex-start;
+  margin: 14px 0;
+}
+#runs :is(select, input, button) {
+  font-size: 12px;
+  max-width: 100%;
+  min-height: 34px;
+}
+#runs :is(select, input) {
+  border: 1px solid #364145;
+  background: #1b2429;
+  color: inherit;
+  padding: 6px;
+  border-radius: 6px;
+}
+#runs select {
+  flex: 1;
+  min-width: min(100%, 150px);
+}
+#runs input[type="number"] {
+  width: 86px;
+}
+#runs input[type="file"] {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+}
+#runs label {
+  min-width: 0;
+}
+#run-message,
+#runs p {
+  color: #adbdc5;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+#run-key {
+  color: #62ddc3;
+  font-size: 12px;
+  line-height: 1.8;
+}
+#run-key > div + div {
+  color: #ffac66;
+}
+#trace-chart {
+  width: 100%;
+  background: #0c1114;
+  border-radius: 10px;
+  display: block;
+  margin-bottom: 12px;
+}
+#trace-chart polyline {
+  fill: none;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+#trace-chart text {
+  fill: #acbbc4;
+  font-size: 12px;
+}
+#runs details {
+  border-top: 1px solid #2a3338;
+  margin-top: 10px;
+}
+#runs summary {
+  padding: 12px 0;
+  cursor: pointer;
+  font-weight: 550;
+}
+#runs .run-scroll {
+  overflow: auto;
+  max-height: 300px;
+}
+#runs table {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+#runs td {
+  border-bottom: 1px solid #ffffff0d;
+  text-align: right;
+  padding: 6px;
+}
+#runs thead td {
+  background: #20292e;
+  color: #aabac1;
+  position: sticky;
+  top: 0;
+}
+#runs td:first-child {
+  text-align: left;
+}
+#run-table tbody td:nth-child(2) {
+  color: #62ddc3;
+}
+#run-table tbody td:nth-child(3) {
+  color: #ffac66;
+}
+@media (max-width: 600px) {
+  #runs {
+    padding: 14px;
+  }
+  #runs .run-import {
+    grid-template-columns: 1fr;
+  }
+  #runs :is(button, select) {
+    min-height: 40px;
+  }
+  #runs #run-select {
+    flex-basis: 100%;
+  }
+  #runs #trace-chart text {
+    font-size: 16px;
+  }
+  #runs td {
+    font-size: 11px;
+    padding: 5px 4px;
+  }
+}
