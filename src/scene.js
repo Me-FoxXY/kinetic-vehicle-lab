@@ -2351,6 +2351,8 @@ export function createScene(container, onSelect = () => {}) {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5)
       return;
     const rect = renderer.domElement.getBoundingClientRect();
+    // A view change can be followed by a click before the next WebGL frame.
+    camera.updateMatrixWorld();
     raycaster.setFromCamera(
       new THREE.Vector2(
         ((e.clientX - rect.left) / rect.width) * 2 - 1,
