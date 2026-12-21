@@ -15,6 +15,8 @@ try {
     args: ["--enable-unsafe-swiftshader"],
   });
   const page = await browser.newPage({
+    // Keep CSS layout and pointer coordinates intact on software-rendered runners.
+    deviceScaleFactor: process.env.CI ? 0.5 : 1,
     viewport: { width: 1366, height: 768 },
   });
   const errors = [];
@@ -106,7 +108,11 @@ try {
   assert.ok(await get(".tachometer").isVisible());
   assert.ok((await get(".view-panel").boundingBox()).x < 50);
   await click(".shortcuts button:first-child");
-  await click("#data-toggle");
+  // Enter opens the panel after the combustion shortcut moves it below the fold.
+  // The release and lesson suites also exercise the pointer path.
+  await get("#data-toggle").focus();
+  await key("Enter");
+  await get("#data-panel").waitFor();
   await get("#chart-mode").selectOption("core");
   await get("#metric-group").selectOption("loads");
   await get("#metric-query").fill("valve");

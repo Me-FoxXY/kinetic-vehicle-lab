@@ -15,6 +15,8 @@ try {
   });
   console.log(channel, browser.version());
   const page = await browser.newPage({
+    // Keep CSS layout and pointer coordinates intact on software-rendered runners.
+    deviceScaleFactor: process.env.CI ? 0.5 : 1,
     viewport: { width: 1366, height: 900 },
   });
   const errors = [];
