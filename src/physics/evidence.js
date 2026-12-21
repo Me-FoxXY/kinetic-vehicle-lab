@@ -1,3 +1,4 @@
+import { energyReference } from "./calibration.js";
 import { dynoReference, testEngine, roadLoad } from "./reference80.js";
 import { validateCurve } from "./experiments.js";
 import { Vehicle } from "./vehicle.js";
@@ -126,6 +127,13 @@ export function evidence({ type, csv, seed, road }, progress = () => {}) {
     source = "US EPA · 2024 Camry road load";
     unit = "N";
     xunit = "km/h";
+  } else if (type === "energy") {
+    rows = energyReference(progress);
+    source = "US EPA · Toyota high load · energy calibration";
+    fit =
+      "Seven fit speeds · fuel delivery and inferred indicated efficiency. Report only. Check torques and fuel rates are excluded from the fit.";
+    unit = "N·m";
+    xunit = "rpm";
   } else if (type === "toyota") {
     rows = dynoReference(progress);
     source = "US EPA · 2018 Toyota 2.5 L · high load";
@@ -199,7 +207,9 @@ export function evidence({ type, csv, seed, road }, progress = () => {}) {
   return {
     source,
     reference: type,
-    referenceEngine: type === "toyota" ? testEngine : undefined,
+    referenceEngine: ["energy", "toyota"].includes(type)
+      ? testEngine
+      : undefined,
     checkCount: check.length,
     mae: check.reduce((n, r) => n + Math.abs(r.residual), 0) / check.length,
     maxError: Math.max(...check.map((r) => Math.abs(r.residual))),

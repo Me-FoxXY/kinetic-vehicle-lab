@@ -374,7 +374,7 @@ export function createScene(container, onSelect = () => {}) {
     leader.className = "part-leader";
     element.append(leader, caption);
     const object = new CSS2DObject(element);
-    object.userData.callout = { caption, leader };
+    object.userData.callout = { caption, leader, text };
     object.position.set(...position);
     parent.add(object);
     labelObjects.push(object);
@@ -393,6 +393,20 @@ export function createScene(container, onSelect = () => {}) {
     const sides = [[], []];
     for (const item of labelObjects) {
       if (item.element.style.display === "none") continue;
+      const { caption, text } = item.userData.callout;
+      const node = {
+        "Oil sump": "oil",
+        "Cylinder heads": "head",
+        "Cam covers": "head",
+        "Cylinder block": "wall",
+        "Forged crankshaft": "bearing",
+      }[text];
+      const temperature = current?.thermal?.[node];
+      const title =
+        system === "temperature" && Number.isFinite(temperature)
+          ? text + " · " + Math.round(temperature - 273.15) + " °C"
+          : text;
+      if (caption.textContent !== title) caption.textContent = title;
       projected.setFromMatrixPosition(item.matrixWorld).project(camera);
       const x = (projected.x * width) / 2,
         y = ((1 - projected.y) * height) / 2;

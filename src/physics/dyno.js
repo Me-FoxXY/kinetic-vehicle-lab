@@ -12,6 +12,8 @@ export function copyEngine(seed = {}, config = {}) {
   for (const key of ["damage", "wear", "age"])
     r[key] = Math.max(r[key], seed[key] ?? 0);
   r.steady = config.mode === "governed";
+  r.fuseHeat = seed.systems?.fuseHeat ?? 0;
+  r.fuseOpen = seed.systems?.fuseOpen ?? false;
   r.soc = seed.systems?.soc ?? r.soc;
   r.lostCoolant = seed.systems?.lostCoolant ?? 0;
   if (seed.catalyst) r.catalyst = { ...seed.catalyst };

@@ -1,3 +1,4 @@
+import { vapourKPa } from "./environment.js";
 import { dynamic } from "./transient.js";
 import { actualLift, follower } from "./mechanics.js";
 import { frontGeometry } from "./flame-front.js";
@@ -402,7 +403,9 @@ export function solveCycle(
           ) / trappedCharge,
         ))
     : 1;
-  const trappedAir = trappedCharge * fresh * (1 - p.residual / 100);
+  const water = vapourKPa(p.ambientTemp, p.humidity) / p.ambientPressure;
+  const dryMass = (1 - water) / (1 - 0.378 * water);
+  const trappedAir = trappedCharge * fresh * (1 - p.residual / 100) * dryMass;
   const combustion = prepareCombustion(
     { ...p, ivc, evo },
     trappedAir,
@@ -708,6 +711,7 @@ export function solveCycle(
       knockAngle: combustion.knockAngle ?? null,
       dropletMicrons: combustion.dropletMicrons,
       wallFilmKg: combustion.wallFilmKg,
+      dryMass,
       volumetricEfficiency: (trappedAir * R * intakeT) / (ambient * g.swept),
       indicatedTorque,
       frictionTorque,
