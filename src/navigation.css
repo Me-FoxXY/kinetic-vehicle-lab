@@ -859,15 +859,8 @@
     background-color: #21292c;
     border-color: #465257;
   }
-  .studio .road-dock .pedals select {
-    appearance: auto;
-  }
   .studio .road-left .drive-view {
     grid-template-columns: 1fr 1fr;
-  }
-  .studio .road-left .drive-view select {
-    appearance: auto;
-    padding-right: 3px;
   }
   .studio .instrument-panel .quick-events button {
     font-size: 12px;

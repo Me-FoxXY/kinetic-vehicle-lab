@@ -1,0 +1,89 @@
+.studio[data-lab="vehicle"] .road-speed {
+  display: none;
+}
+.speedometer {
+  width: min(100%, 214px, 25vh);
+  position: relative;
+  margin: 9px auto;
+  color: #f3fafc;
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+  background: radial-gradient(ellipse at 50% 56%, #21343899, transparent 67%);
+}
+.speedometer svg {
+  display: block;
+  width: 100%;
+}
+.speed-value {
+  position: absolute;
+  inset: 40% 0 auto;
+  text-align: center;
+  line-height: 1;
+}
+.speed-value strong {
+  display: block;
+  font: 600 17cqw/1 "Space Grotesk", sans-serif;
+  letter-spacing: -0.045em;
+}
+.speed-value span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.studio[data-lab="vehicle"]:not(.focused) #small-speed {
+  display: none;
+}
+#road > .speedometer {
+  position: absolute;
+  top: calc(var(--bar) + 64px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: clamp(115px, 17dvh, 162px);
+  margin: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 3px #000);
+}
+.studio.focused #road > .speedometer,
+.studio[data-drawer]:not([data-drawer=""]) #road > .speedometer {
+  display: none;
+}
+@media (max-height: 720px) {
+  .road-left .speedometer {
+    width: 148px;
+    margin: 3px auto;
+  }
+  .studio[data-lab="vehicle"] .road-left #vehicle-summary {
+    margin-top: 6px;
+    gap: 4px;
+  }
+  .studio[data-lab="vehicle"] .road-left .road-rows {
+    margin: 5px 0;
+  }
+}
+@media (max-height: 680px) {
+  #road > .speedometer {
+    left: 6px;
+    transform: none;
+    width: 108px;
+  }
+}
+@media (max-width: 470px) and (min-height: 541px) and (max-height: 680px) {
+  #road > .speedometer {
+    left: auto;
+    top: auto;
+    right: 10px;
+    bottom: 138px;
+  }
+  #road.fine-control > .speedometer {
+    bottom: auto;
+    top: calc(var(--bar) + 64px);
+  }
+}
+@media (max-height: 540px) {
+  #road > .speedometer {
+    top: calc(var(--bar) + 44px);
+    width: clamp(86px, 27dvh, 120px);
+  }
+}

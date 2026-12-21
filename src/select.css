@@ -1,0 +1,102 @@
+/* Shared select treatment for lab controls, dialogs and dynamic forms. */
+body select:not([multiple]) {
+  appearance: none !important;
+  background: #1b252b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m2 2 4 4 4-4' fill='none' stroke='%238edbcc' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 7px center !important;
+  padding-right: 24px !important;
+  color: #e2ecee;
+  border: 1px solid #3b4c53;
+  border-radius: 6px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+body select:not([multiple]):hover:enabled {
+  border-color: #659a95;
+}
+body select:focus-visible {
+  outline: 2px solid #85e0cf;
+  outline-offset: 1px;
+}
+body select:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+body select option {
+  color: #e2ecee;
+  background-color: #162025;
+}
+@supports (appearance: base-select) {
+  body select:not([multiple]),
+  body select:not([multiple])::picker(select) {
+    appearance: base-select !important;
+  }
+  body select::picker-icon {
+    display: none;
+  }
+  body select:open {
+    border-color: #73d2c1;
+    box-shadow: 0 0 0 2px #79edd519;
+  }
+  body select::picker(select) {
+    background: #111a1f;
+    border: 1px solid #41565d;
+    padding: 5px;
+    border-radius: 10px;
+    box-shadow: 0 14px 38px #0009;
+    margin-block: 4px;
+    width: max-content;
+    min-width: anchor-size(width);
+    max-width: calc(100vw - 16px);
+    max-height: min(42dvh, 350px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #577373 transparent;
+    overscroll-behavior: contain;
+    font: 500 13px/1.35 "DM Sans", system-ui, sans-serif;
+  }
+  body select option {
+    display: flex;
+    align-items: center;
+    border-radius: 6px;
+    min-height: 34px;
+    padding: 7px 10px;
+    gap: 10px;
+    background: transparent;
+    color: #d4dee1;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  body select option::checkmark {
+    order: 1;
+    margin-left: auto;
+    color: #7de2ce;
+  }
+  body select option:checked {
+    background: #1c3937;
+    color: #9aebdb;
+  }
+  body select option:is(:hover, :focus-visible):enabled {
+    background: #2b4047;
+    color: #fff;
+    outline: 1px solid #54747a;
+    outline-offset: -1px;
+  }
+  body select option:disabled {
+    color: #7b898e;
+    cursor: default;
+  }
+  body select option[hidden] {
+    display: none;
+  }
+  body select optgroup {
+    padding: 6px;
+    color: #94aaa9;
+  }
+  @media (pointer: coarse) {
+    body select option {
+      min-height: 44px;
+    }
+  }
+}

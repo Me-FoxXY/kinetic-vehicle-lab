@@ -64,6 +64,16 @@ try {
   await click("#settings-close");
   await click("button[data-lab=vehicle]");
   await waitText("#road-state", "RPM");
+  await get(".speedometer").waitFor();
+  const dialMatches = () => page.evaluate(() => {
+    const speed = document.querySelector("#velocity").textContent;
+    const dial = document.querySelector(".speedometer");
+    const arc = parseFloat(dial.querySelector(".speed-trace").getAttribute("stroke-dasharray"));
+    return dial.querySelector("strong").textContent === speed &&
+      dial.querySelector(".speed-gear").textContent === document.querySelector("#gear-badge").textContent &&
+      Math.abs(arc - Math.min(Number(speed), 320)) <= 0.051;
+  });
+  assert.ok(await dialMatches());
   await click("#road-setup");
   await click("#panel-controls summary");
   await click("[data-hinge=bonnet]");
@@ -114,6 +124,7 @@ try {
   await page.waitForFunction(
     () => Number(document.querySelector("#velocity").textContent) > 4,
   );
+  assert.ok(await dialMatches());
   await click("#monitor-open");
   await click("#sound");
   await select("#sound-mix", "tyres");
@@ -136,6 +147,7 @@ try {
   await page.waitForFunction(
     () => Number(document.querySelector("#velocity").textContent) < 1,
   );
+  assert.ok(await dialMatches());
   const road = await csv("#log");
   assert.match(road, /drive_residual_J/);
   assert.ok(road.split("\n").length > 5);

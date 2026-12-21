@@ -1,6 +1,7 @@
 import "./labs.css";
 import { driverInput } from "./driver-input.js";
 import { profiler } from "./vehicle-profile.js";
+import { speedometer } from "./speedometer.js";
 import { vehiclePanel } from "./vehicle-panel.js";
 import { runPanel } from "./run-panel.js";
 import {
@@ -333,6 +334,7 @@ export function setupLabs(
  <dialog id="profile-progress"><strong id="profile-camera"></strong><progress id="profile-meter" max="4" aria-label="Camera run"></progress><button id="profile-cancel">Cancel</button></dialog>
  </section>`,
   );
+  const updateSpeed = speedometer();
   const updateVehicle = vehiclePanel();
   const worker = new Worker(
     new URL("./physics/lab-worker.js", import.meta.url),
@@ -536,8 +538,8 @@ export function setupLabs(
       e.ctrlKey ||
       e.altKey ||
       !mapping[e.code] ||
-      e.target.closest("input:not([type=range]),textarea") ||
-      (e.target.closest("input,select") && e.code.startsWith("Arrow")) ||
+      e.target.closest("input:not([type=range]),textarea,select") ||
+      (e.target.closest("input") && e.code.startsWith("Arrow")) ||
       document.querySelector("dialog[open]")
     )
       return;
@@ -1053,6 +1055,7 @@ export function setupLabs(
             row("Hull load", f(s.hullLoad, 0), "N") +
             row("Rollover", s.rollover ? "Detected" : "Clear");
     }
+    if (!drive) updateSpeed(s.speed, gear);
     $("velocity").textContent = f(s.speed);
     $("camera-list").value = p.view;
     $("small-name").textContent =
