@@ -26,11 +26,50 @@ export function exhaustWave(s) {
   }
   return { real, imag };
 }
-export function engineAudio(button) {
+// Acoustic proxies in physical time. The contact work is measured at
+// the tyre, independently of playback speed and camera frame rate.
+export function roadSound(s) {
+  let scrubW = 0,
+    loadN = 0;
+  for (const w of s.wheels) {
+    if (!(w.load > 0)) continue;
+    loadN += w.load;
+    scrubW += Math.max(
+      0,
+      w.fx * (w.omega * w.radius - (w.vx ?? 0)) - w.fy * (w.vy ?? 0),
+    );
+  }
+  const speed = Math.hypot(s.u, s.v);
+  const driven = s.wheels.reduce((sum, w) => sum + w.share * w.omega, 0);
+  const shaftHz = Math.abs(driven * s.p.final) / (2 * Math.PI);
+  const teeth =
+    s.p.gear > 0 ? Math.round(70 / (1 + s.p["ratio" + s.p.gear])) : 0;
+  const electric = s.p.propulsion === "Electric";
+  const meshHz = electric
+    ? (Math.abs(s.pack.rpm) / 60) * 4
+    : s.p.transmission === "CVT"
+      ? 0
+      : shaftHz * (70 - teeth);
+  const torque = Math.abs((electric ? s.pack.torque : s.transfer) ?? 0);
+  return {
+    scrubW,
+    roll: Math.min(1, speed / 35) * Math.min(1, loadN / 10000),
+    squeal: Math.min(1, Math.sqrt(scrubW / 18000)),
+    meshHz,
+    mesh: meshHz >= 30 && s.p.gear ? Math.min(1, torque / 340) : 0,
+    speed,
+  };
+}
+export function engineAudio(button, mix) {
   let context,
     exhaust,
     shaft,
     compressor,
+    gearbox,
+    tread,
+    skid,
+    noiseGain,
+    noiseFilter,
     contact,
     filter,
     signature,
@@ -53,9 +92,32 @@ export function engineAudio(button) {
     };
     return Object.assign(adjust, { osc });
   }
-  function update(s, playing) {
+  function update(s, playing, road) {
     if (!context) return;
-    if (!enabled || !playing || document.hidden || !s || s.stopped) {
+    const activeMix = mix?.value ?? "all";
+    const mute = !enabled || !playing || document.hidden || !s;
+    const drive = road && !mute ? roadSound(road) : null;
+    const tyres = drive && ["all", "tyres"].includes(activeMix);
+    gearbox(
+      drive?.meshHz || 1,
+      drive && ["all", "drive"].includes(activeMix) ? drive.mesh * 0.024 : 0,
+    );
+    tread(tyres ? 43 * drive.speed : 1, tyres ? 0.006 * drive.roll : 0);
+    skid(
+      tyres ? 710 + drive.squeal * 315 : 1,
+      tyres ? 0.033 * drive.squeal : 0,
+    );
+    noiseGain.gain.setTargetAtTime(
+      tyres ? 0.14 * drive.roll + 0.18 * drive.squeal : 0,
+      context.currentTime,
+      0.05,
+    );
+    noiseFilter.frequency.setTargetAtTime(
+      tyres ? 360 + drive.speed * 24 : 360,
+      context.currentTime,
+      0.055,
+    );
+    if (mute || s.stopped || !["all", "engine"].includes(activeMix)) {
       for (const v of [shaft, exhaust, compressor, contact]) v(1, 0);
       return;
     }
@@ -108,6 +170,29 @@ export function engineAudio(button) {
       shaft = voice("triangle", context.destination);
       contact = voice("sawtooth", filter);
       compressor = voice("sine", context.destination);
+      gearbox = voice("triangle", context.destination);
+      tread = voice("sine", context.destination);
+      skid = voice("triangle", context.destination);
+      noiseGain = context.createGain();
+      noiseGain.gain.value = 0;
+      noiseFilter = context.createBiquadFilter();
+      noiseFilter.type = "bandpass";
+      const buffer = context.createBuffer(
+        1,
+        context.sampleRate * 2,
+        context.sampleRate,
+      );
+      const samples = buffer.getChannelData(0);
+      for (let i = 0; i < samples.length; i++)
+        samples[i] = 2 * Math.random() - 1;
+      const noise = context.createBufferSource();
+      noise.buffer = buffer;
+      noise.loop = true;
+      noise
+        .connect(noiseFilter)
+        .connect(noiseGain)
+        .connect(context.destination);
+      noise.start();
     }
     await context.resume();
     enabled = !enabled;

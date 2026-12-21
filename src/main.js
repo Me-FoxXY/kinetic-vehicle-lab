@@ -60,6 +60,7 @@ const settings = [
   ["capPressure", "Coolant cap pressure", 0, 150, 5, "kPa gauge"],
   ["journalDiameter", "Equivalent journal diameter", 32, 65, 1, "mm"],
   ["bearingSpan", "Bearing support span", 70, 160, 1, "mm"],
+  ["chainFault", "Timing chain damage", 0, 100, 5, "%"],
   ["timingSlip", "Timing drive slip", -60, 60, 2, "° crank"],
   ["valveLeak", "Test valve seat leakage", 0, 100, 1, "%"],
   ["pulses", "Injection pulses", 1, 3, 1, ""],
@@ -174,7 +175,7 @@ const settingGroups = [
   ["Electrical system", "electrical alternator"],
   [
     "Fault injection",
-    "timingSlip valveLeak gasket bearingFault pistonFault radiatorFault coolantLeak",
+    "chainFault timingSlip valveLeak gasket bearingFault pistonFault radiatorFault coolantLeak",
   ],
 ];
 const groupedSettings = settingGroups
@@ -608,6 +609,7 @@ function controlsFor(p) {
     "exhaustAdvance",
     "valveLeak",
     "timingSlip",
+    "chainFault",
     "springRate",
     "seatForce",
     "springDamping",
@@ -907,6 +909,7 @@ function updateUI() {
     warnings.push("Valve leakage");
   if (s.oil.cavitation > 0.05) warnings.push("Oil suction loss");
   if (s.cooling.cavitation > 0.05) warnings.push("Coolant cavitation");
+  if (c.kernelFailed) warnings.push("Spark kernel extinguished");
   if (s.knock >= 1) warnings.push("End-gas autoignition risk");
   const misses = s.assembly.cylinders.filter((x) => x.misfire);
   if (misses.length && misses.length < s.config.count)
@@ -1154,7 +1157,18 @@ function updateUI() {
     ["Volumetric efficiency", fmt(s.metrics.volumetricEfficiency * 100) + " %"],
     ["Droplet diameter estimate", fmt(s.metrics.dropletMicrons) + " µm"],
     ["Fuel film at ignition", fmt(s.metrics.wallFilmKg * 1e6, 3) + " mg"],
-    ["Knock index · threshold 1", fmt(s.metrics.knockIntegral, 3)],
+    ["Base friction mean pressure", fmt(s.metrics.fmep / 1e5, 2) + " bar"],
+    ["Wall heat flux", fmt(c.heatFlux / 1000, 1) + " kW/m²"],
+    [
+      "Spark kernel threshold",
+      c.kernelThresholdmJ > 0 ? fmt(c.kernelThresholdmJ, 2) + " mJ" : "—",
+    ],
+    ["Flame travel correction", fmt(c.travelCorrection, 2) + "° crank"],
+    [
+      "Timing drive fatigue",
+      s.config.period === 720 ? fmt(100 * s.condition.chain) + "%" : "—",
+    ],
+    ["Knock index · threshold 1", fmt(c.knockIntegral, 3)],
     [
       "End-gas ignition estimate",
       s.metrics.knockAngle == null

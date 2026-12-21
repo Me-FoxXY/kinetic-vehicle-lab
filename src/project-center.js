@@ -65,12 +65,13 @@ function renderPlot(result) {
  ]
    .map(([k, v]) => `<div>${k}<b>${v} ${unit}</b></div>`)
    .join("")}</div>
+ <p>${result.checkCount} check points · mean absolute error ${fixed(result.mae)} ${unit} · largest error ${fixed(result.maxError)} ${unit}</p>
  <p>95% bootstrap interval for check RMSE · ${fixed(result.lower)} – ${fixed(result.upper)} ${unit}</p>
  <svg viewBox="0 0 654 222" role="img" aria-label="Predicted minus measured residuals">
  <path d="M65 26H635M65 178H635" stroke="#31414a"/><path d="M65 102H635" stroke="#758591" stroke-dasharray="4 3"/>
  <g fill="#bfced4" font-size="13"><text x="5" y="31">+${fixed(max)}</text><text x="34" y="106">0</text><text x="5" y="183">−${fixed(max)}</text><text x="66" y="207">${lo.toFixed(1)}</text><text x="630" text-anchor="end" y="207">${hi.toFixed(1)}</text><text x="340" text-anchor="middle" y="207">Input · ${xunit}</text></g>${dots}</svg>
  <p>Residual in ${unit} · prediction minus observation · <span style="color:#f8a466">● Fit</span> &nbsp; <span style="color:#6df1ce">● Check</span></p>
- <details><summary>View ${rows.length} readings</summary><table><thead><tr><th>${xunit}</th><th>Measured</th><th>Baseline</th><th>Fit</th><th>Error</th><th>Set</th></tr></thead><tbody>${rows.map((r) => `<tr>${[r.input, r.measured, r.baseline, r.predicted, r.residual].map((v) => `<td>${fixed(v)}</td>`).join("")}<td>${r.set}</td></tr>`).join("")}</tbody></table></details>`;
+ <details><summary>View ${rows.length} readings</summary><table><thead><tr><th>${xunit}</th><th>${result.reference === "load" ? "Target" : "Measured"}</th><th>Baseline</th><th>Fit</th><th>Error</th><th>Set</th></tr></thead><tbody>${rows.map((r) => `<tr>${[r.input, r.measured, r.baseline, r.predicted, r.residual].map((v) => `<td>${fixed(v)}</td>`).join("")}<td>${r.set}</td></tr>`).join("")}</tbody></table></details>`;
 }
 export function projectCenter(labs, state, load, send) {
   $("explore").insertAdjacentHTML(
@@ -116,7 +117,7 @@ export function projectCenter(labs, state, load, send) {
  <div class="pc-scroll"><table><thead><tr><th>Signal</th><th>Reading</th><th>Request</th><th>Reply</th></tr></thead><tbody id="pc-frames"></tbody></table></div>
  </section>
  <section id="pc-check" hidden>
- <div class="pc-row">${field("pc-reference", "Reference", ["Engine · GX200", "Vehicle · historical stops", "Engine · import CSV", "Vehicle · import CSV"])}<input aria-label="Measured CSV" id="measured-file" type="file" hidden accept=".csv"></div>
+ <div class="pc-row">${field("pc-reference", "Reference", ["Engine · GX200", "Vehicle · historical stops", "Engine · import CSV", "Vehicle · import CSV", "EPA · Toyota dynamometer", "EPA · Camry road load"])}<input aria-label="Measured CSV" id="measured-file" type="file" hidden accept=".csv"></div>
  <p id="pc-format"></p>
  <div class="pc-actions"><button id="run-fit" class="pc-primary">Run validation</button><button id="save-report" disabled>Export report</button></div><div id="evidence-output"></div>
  </section>
@@ -331,12 +332,14 @@ export function projectCenter(labs, state, load, send) {
   };
   const reference = () => {
     const i = read("pc-reference");
-    $("measured-file").hidden = i < 2;
+    $("measured-file").hidden = i !== 2 && i !== 3;
     $("pc-format").textContent = [
       "Honda GX200 chart readings · two factory fit points and six check speeds.",
       "R cars · 1920s stops. Compare a simulated neutral brake test with a fitted delay and deceleration model. Historical distances include unknown conditions.",
       "CSV · rpm,torque_Nm · 4–40 positive full-load readings. Fits charge scale on the current engine.",
       "CSV · speed_kmh,distance_m · 6–60 stops. Odd rows fit a delay and constant deceleration, even rows check the fit. Baseline uses the configured vehicle on a flat bench.",
+      "EPA Tier 2 · 37 high-load dynamometer observations in 14 speed bins. Fixed 2.5 L inline-four approximation. Alternate speed groups fit and check charge scale.",
+      "EPA 2024 Camry · target forces from published coefficients. Compare current rolling resistance and drag, then fit drag area only. These are calculated targets.",
     ][i];
     $("evidence-output").replaceChildren();
     $("save-report").disabled = true;
@@ -352,15 +355,16 @@ export function projectCenter(labs, state, load, send) {
     reference();
     const i = read("pc-reference"),
       file = $("measured-file").files[0];
-    if (i >= 2 && (!file || file.size > 100000))
+    const imported = i === 2 || i === 3;
+    if (imported && (!file || file.size > 100000))
       throw Error("Select a CSV under 100 kB");
     const data = {
-      type: i % 2 ? "road" : "engine",
+      type: ["engine", "road", "engine", "road", "toyota", "load"][i],
       seed: state(),
       road: labs.profile(),
-      csv: i < 2 ? "" : await file.text(),
+      csv: imported ? await file.text() : "",
     };
-    if (i >= 2 && !data.csv.trim()) throw Error("Empty CSV");
+    if (imported && !data.csv.trim()) throw Error("Empty CSV");
     worker = new Worker(
       new URL("./physics/evidence-worker.js", import.meta.url),
       { type: "module" },
@@ -390,7 +394,7 @@ export function projectCenter(labs, state, load, send) {
         ...m.result,
         engine: data.seed.config,
         vehicle: data.road,
-        version: "1.0.0-rc.1",
+        version: "1.0.0-rc.2",
       };
       renderPlot(report);
       $("save-report").disabled = false;

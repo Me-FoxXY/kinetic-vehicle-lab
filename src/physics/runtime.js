@@ -530,6 +530,7 @@ export class EngineRun {
           valveSeparation: 0,
           intakeMassFlow: 0,
           exhaustMassFlow: 0,
+          heatFlux: 0,
           gasTracers: { intake: [], exhaust: [] },
           process: this.reason,
         });

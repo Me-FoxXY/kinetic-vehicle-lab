@@ -1,3 +1,4 @@
+import { dynoReference, testEngine, roadLoad } from "./reference80.js";
 import { validateCurve } from "./experiments.js";
 import { Vehicle } from "./vehicle.js";
 import { startTrial } from "./course.js";
@@ -115,7 +116,23 @@ function uncertainty(errors) {
 }
 export function evidence({ type, csv, seed, road }, progress = () => {}) {
   let rows, fit, source, unit, xunit;
-  if (type === "engine") {
+  if (type === "load") {
+    const result = roadLoad(road);
+    rows = result.rows;
+    fit =
+      "Effective drag area " +
+      result.area.toFixed(3) +
+      " m² · level, still air · calibrated against target coefficients";
+    source = "US EPA · 2024 Camry road load";
+    unit = "N";
+    xunit = "km/h";
+  } else if (type === "toyota") {
+    rows = dynoReference(progress);
+    source = "US EPA · 2018 Toyota 2.5 L · high load";
+    fit = "Charge by speed · 7 calibration points · 65–125% limits";
+    unit = "N·m";
+    xunit = "rpm";
+  } else if (type === "engine") {
     const curve = validateCurve(seed, { csv }, progress);
     rows = curve.rows.map((r) => ({
       input: r.rpm,
@@ -181,6 +198,11 @@ export function evidence({ type, csv, seed, road }, progress = () => {}) {
   const check = rows.filter((r) => r.set === "Check");
   return {
     source,
+    reference: type,
+    referenceEngine: type === "toyota" ? testEngine : undefined,
+    checkCount: check.length,
+    mae: check.reduce((n, r) => n + Math.abs(r.residual), 0) / check.length,
+    maxError: Math.max(...check.map((r) => Math.abs(r.residual))),
     fit,
     unit,
     xunit,

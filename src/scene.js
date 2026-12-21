@@ -216,6 +216,7 @@ export function createScene(container, onSelect = () => {}) {
     compressor,
     root,
     mechanisms = [],
+    timingLinks = [],
     throws = [],
     cams = [],
     accessories = [],
@@ -464,6 +465,7 @@ export function createScene(container, onSelect = () => {}) {
     ruler.clear();
     disposeRoot();
     mechanisms = [];
+    timingLinks = [];
     throws = [];
     cams = [];
     accessories = [];
@@ -1675,7 +1677,7 @@ export function createScene(container, onSelect = () => {}) {
         ]) {
           axial(housing, 0.07, 0.2, mats.steel, x, y, -0.1, 6);
         }
-        tube(
+        const belt = tube(
           timing,
           [
             [0.35, 0, 0],
@@ -1689,6 +1691,8 @@ export function createScene(container, onSelect = () => {}) {
           0.055,
           mats.rubber,
         );
+        belt.userData.dynamic = true;
+        timingLinks.push(belt);
         const wheel = group(timing, "Cam sprocket", "valvetrain");
         wheel.position.set(camX, camY, 0);
         axial(wheel, 0.47, 0.14, mats.alloy);
@@ -1990,6 +1994,12 @@ export function createScene(container, onSelect = () => {}) {
       explosion,
     );
     circuits?.update(current, isolate ? "" : system);
+    // Open a section of the chain path when the drive has fractured.
+    for (const link of timingLinks)
+      link.geometry.setDrawRange(
+        current.condition.chain >= 1 ? 6 * 10 * 5 : 0,
+        Infinity,
+      );
     if (
       system === "temperature" ||
       system === "pressure" ||
