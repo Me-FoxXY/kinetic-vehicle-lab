@@ -296,6 +296,11 @@ export function navigation() {
       current(),
     );
     for (const [i, label, terms] of [
+      [
+        3,
+        "Optimize",
+        "optimizer experiments brake bias tuning pressure torque efficiency",
+      ],
       [1, "Diagnostics", "OBD CAN loom wiring faults"],
       [
         2,

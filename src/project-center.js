@@ -82,7 +82,7 @@ export function projectCenter(labs, state, load, send) {
     "beforeend",
     `<dialog id="project-center" aria-labelledby="pc-title">
  <header><strong id="pc-title">Kinetic <span>/ Projects</span></strong><button id="pc-close" aria-label="Close projects">✕</button></header>
- <nav>${["Builder", "Diagnostics", "Validation"].map((v, i) => `<button data-project="${i}">${v}</button>`).join("")}</nav>
+ <nav>${["Builder", "Diagnostics", "Validation", "Optimize"].map((v, i) => `<button data-project="${i}">${v}</button>`).join("")}</nav>
  <main>
  <section id="pc-build">
  <div class="pc-row"><label>Project name<input id="design-name" maxlength="64"></label>${field("design-type", "Vehicle preset", architectures)}</div>
@@ -120,6 +120,13 @@ export function projectCenter(labs, state, load, send) {
  <div class="pc-row">${field("pc-reference", "Reference", ["Engine · GX200", "Vehicle · historical stops", "Engine · import CSV", "Vehicle · import CSV", "EPA · Toyota dynamometer", "EPA · Camry road load"])}<input aria-label="Measured CSV" id="measured-file" type="file" hidden accept=".csv"></div>
  <p id="pc-format"></p>
  <div class="pc-actions"><button id="run-fit" class="pc-primary">Run validation</button><button id="save-report" disabled>Export report</button></div><div id="evidence-output"></div>
+ </section>
+ <section id="pc-opt" hidden>
+ <div class="pc-row">${field("study-goal", "Objective", ["Maximize mean torque", "Maximize mean efficiency", "Minimize stopping distance"])}
+ <label id="pressure-label">Peak cylinder pressure · bar<input id="study-limit" type="number" min="1" max="300" value="140" required></label></div>
+ <p id="study-info"></p>
+ <div class="pc-actions"><button class="pc-primary" id="run-study">Run search</button><button id="cancel-study" hidden>Cancel</button><button id="draft-study" disabled>Use best in Builder</button><button id="save-study" disabled>Export JSON</button></div>
+ <div id="study-results"></div>
  </section>
  </main>
  <footer><span role="status" id="project-status"></span><span id="offline-state"></span></footer>
@@ -348,7 +355,14 @@ export function projectCenter(labs, state, load, send) {
   $("pc-reference").onchange = $("measured-file").onchange = reference;
   reference();
   const busy = (flag) => {
-    for (const id of ["run-fit", "pc-reference", "measured-file"])
+    for (const id of [
+      "run-fit",
+      "pc-reference",
+      "measured-file",
+      "run-study",
+      "study-goal",
+      "study-limit",
+    ])
       $(id).disabled = flag;
   };
   $("run-fit").onclick = safe(async () => {
@@ -365,33 +379,9 @@ export function projectCenter(labs, state, load, send) {
       csv: imported ? await file.text() : "",
     };
     if (imported && !data.csv.trim()) throw Error("Empty CSV");
-    worker = new Worker(
-      new URL("./physics/evidence-worker.js", import.meta.url),
-      { type: "module" },
-    );
-    busy(true);
-    status("Running check…");
-    const finish = () => {
-      busy(false);
-      worker?.terminate();
-      worker = null;
-    };
-    worker.onerror = () => {
-      finish();
-      status("Validation worker failed");
-    };
-    worker.onmessage = ({ data: m }) => {
-      if (m.completed) {
-        status("Evaluating " + m.completed + " / " + m.count);
-        return;
-      }
-      finish();
-      if (m.error) {
-        status(m.error);
-        return;
-      }
+    startWorker(data, (result) => {
       report = {
-        ...m.result,
+        ...result,
         engine: data.seed.config,
         vehicle: data.road,
         version: "1.0.0-rc.2",
@@ -399,9 +389,122 @@ export function projectCenter(labs, state, load, send) {
       renderPlot(report);
       $("save-report").disabled = false;
       status("Validation complete · setup unchanged");
+    });
+  });
+  function stopWorker() {
+    busy(false);
+    worker?.terminate();
+    worker = null;
+    $("cancel-study").hidden = true;
+    for (const b of dialog.querySelectorAll("[data-project]"))
+      b.disabled = false;
+  }
+  function startWorker(data, done) {
+    if (worker) return;
+    worker = new Worker(
+      new URL("./physics/evidence-worker.js", import.meta.url),
+      { type: "module" },
+    );
+    busy(true);
+    for (const b of dialog.querySelectorAll("[data-project]"))
+      b.disabled = true;
+    $("cancel-study").hidden = data.type !== "optimize";
+    status("Running independent simulations…");
+    worker.onerror = () => {
+      stopWorker();
+      status("Simulation worker failed");
+    };
+    worker.onmessage = ({ data: m }) => {
+      if (m.completed) {
+        status("Evaluating " + m.completed + " / " + m.count);
+        return;
+      }
+      stopWorker();
+      if (m.error) status(m.error);
+      else done(m.result);
     };
     worker.postMessage(data);
+  }
+  let study;
+  function resetStudy() {
+    study = null;
+    $("study-results").replaceChildren();
+    $("draft-study").disabled = $("save-study").disabled = true;
+    const stop = read("study-goal") === 2;
+    $("pressure-label").hidden = stop;
+    $("study-info").textContent = stop
+      ? "Compare front bias and ABS thresholds on a level bench at the selected entry speed. Each stop uses neutral, ABS and 85% braking."
+      : "Test timing with air–fuel ratio or diesel rail pressure at 1,800, 3,000 and 4,500 rpm. Each point uses 80% throttle. Reject knock, valve contact and excess pressure.";
+  }
+  $("study-goal").onchange = $("study-limit").oninput = resetStudy;
+  resetStudy();
+  $("cancel-study").onclick = () => {
+    stopWorker();
+    status("Cancelled · draft unchanged");
+  };
+  $("run-study").onclick = safe(() => {
+    resetStudy();
+    const draft = collect();
+    const goal = ["torque", "efficiency", "distance"][read("study-goal")];
+    const stop = goal === "distance";
+    if (!stop && !$("study-limit").reportValidity()) return;
+    const seed = { ...state(), config: draft.engine };
+    startWorker(
+      {
+        type: "optimize",
+        seed,
+        road: draft.vehicle,
+        goal,
+        limit: $("study-limit").valueAsNumber,
+      },
+      (result) => {
+        study = { ...result, draft, version: "1.0.0-rc.2" };
+        const { best, baseline, rows } = study;
+        const unit = stop ? "m" : goal === "torque" ? "N·m" : "%";
+        const gain = best
+          ? (best.score - baseline.score) * (stop ? -1 : 1)
+          : null;
+        const labels = stop
+          ? ["Bias %", "Slip %", "Time s", "Yaw °/s"]
+          : [
+              draft.engine.model === "D4" ? "SOI °" : "Spark °",
+              draft.engine.model === "D4" ? "Rail bar" : "AFR",
+              "Peak bar",
+              "Knock",
+            ];
+        const [a, b, c, d] = labels;
+        $("study-results").innerHTML =
+          `<div class="pc-cards"><div>Baseline<b>${fixed(baseline.score)} ${unit}</b></div><div>Best eligible<b>${fixed(best?.score)} ${unit}</b></div><div>Gain<b>${fixed(gain)} ${goal === "efficiency" ? "pp" : unit}</b></div></div>
+      <div class="pc-scroll"><table><thead><tr>${[a, b, unit, c, d, "Result"].map((l) => "<th>" + l + "</th>").join("")}</tr></thead><tbody>${rows.map((r, i) => `<tr>${[...Object.values(r.patch), r.score, stop ? r.elapsed : r.pressure, stop ? r.peakYaw : r.knock].map((v) => "<td>" + fixed(v) + "</td>").join("")}<td>${r.baseline ? "Base · " : ""}${r.reason || (best && i === 0 ? "Best" : "Eligible")}</td></tr>`).join("")}</tbody></table></div>`;
+        $("save-study").disabled = false;
+        $("draft-study").disabled = !best;
+        status(
+          best
+            ? "Grid complete · review before applying"
+            : "No eligible candidates · review limits",
+        );
+      },
+    );
   });
+  $("save-study").onclick = () =>
+    download(
+      "kinetic-study.json",
+      JSON.stringify(study, null, 2),
+      "application/json",
+    );
+  $("draft-study").onclick = () => {
+    const { draft, best, goal } = study;
+    const stop = goal === "distance";
+    fill({
+      ...draft,
+      vehicle: stop
+        ? { ...draft.vehicle, ...best.patch, abs: true }
+        : draft.vehicle,
+      engine: stop ? draft.engine : { ...draft.engine, ...best.patch },
+    });
+    page(0);
+    status("Best settings copied · apply or save the draft");
+  };
   $("save-report").onclick = () =>
     download(
       "kinetic-validation.json",
@@ -409,7 +512,12 @@ export function projectCenter(labs, state, load, send) {
       "application/json",
     );
   function page(i) {
-    for (const [j, id] of ["pc-build", "pc-bus", "pc-check"].entries()) {
+    for (const [j, id] of [
+      "pc-build",
+      "pc-bus",
+      "pc-check",
+      "pc-opt",
+    ].entries()) {
       $(id).hidden = i !== j;
       dialog
         .querySelector(`[data-project="${j}"]`)
@@ -421,6 +529,7 @@ export function projectCenter(labs, state, load, send) {
         "Draft · settings only",
         "Live signals",
         "Checks run on independent copies",
+        "Search the Builder draft · live setup unchanged",
       ][i],
     );
     if (i === 1) {
@@ -451,8 +560,7 @@ export function projectCenter(labs, state, load, send) {
   $("pc-close").onclick = () => dialog.close();
   dialog.onclose = () => {
     clearInterval(timer);
-    worker?.terminate();
-    worker = null;
-    busy(false);
+    stopWorker();
+    resetStudy();
   };
 }
