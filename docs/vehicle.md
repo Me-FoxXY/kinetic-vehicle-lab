@@ -45,7 +45,11 @@ The model approximates synchronizer work against a prescribed output speed. It o
 
 [View the mobile driving pad](vehicle-mobile.png) · [Cockpit, controllers and vehicle engineering](vehicle-engineering.md)
 
-The desktop dashboard shows speed, gear, longitudinal and lateral acceleration, grade and test results. Select **Tests** to open controlled runs. Use the right panel to change the readings without leaving the road.
+Open **Vehicle** to see the speedometer immediately. Press **Launch** or hold **Drive** on the compact controller. The needle, filled arc and digital reading use the same simulation snapshot. Speed is the magnitude of longitudinal and lateral velocity in m/s multiplied by 3.6. It stays positive in reverse and can differ from driven wheel speed under slip. The dial ends at 320 km/h. The digital value continues above that range. The amber badge shows the current gear. The separate line below the desktop dial tracks RPM.
+
+Select a camera or course with a pointer, or open the menu with the keyboard, move with the arrow keys and press Enter. Move focus out of a dropdown before using keyboard driving controls. Browsers with customizable select support show a dark option list with a check mark. Other browsers use the system list with a styled closed control.
+
+The desktop dashboard also shows longitudinal and lateral acceleration, grade and test results. Select **Tests** to open controlled runs. Use the right panel to change the readings without leaving the road.
 
 | View | Measurements |
 | --- | --- |

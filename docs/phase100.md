@@ -1,4 +1,4 @@
-# Phases 91–100 · Kinetic Vehicle Lab v1.0.0-rc.4
+# Phases 91–100 · Kinetic Vehicle Lab v1.0.0
 
 [Documentation](README.md) · [Interactive tutorials](learn.md) · [Original plan](plan-91-100.md) · [Coverage of phases 1–90](coverage.md)
 
@@ -86,7 +86,9 @@ The [accelerated endurance run](examples/phase100-soak.json) simulated 60 minute
 
 ## 100 Release decision
 
-Publish **v1.0.0-rc.4** as a release candidate. The [coverage review](coverage.md) maps earlier phases to code, controls and checks, with outstanding evidence grouped by area. A stable engineering release still needs independent high-load data, measured thermal and handling comparisons, sustained browser profiling and physical phone, controller and audio checks. Use this build for instruction and comparative studies. Real-world design and safety decisions require independent validation.
+**[v1.0.0](https://github.com/Me-FoxXY/kinetic-vehicle-lab/releases/tag/v1.0.0) is the first stable release for instruction and comparative simulation.** It retains the physics, lessons and saved design format of v1.0.0-rc.4. The stable build adds a [live speedometer](vehicle.md#driving), custom dropdowns and a camera update before 3D part selection. Project and optimization exports now identify the stable version. Existing users can keep their projects. Export any unsaved work before updating and reload the application to pick up the new build.
+
+The [coverage review](coverage.md) maps earlier phases to code, controls and checks. The live model still underpredicts high-speed torque. Independent high-load data, measured thermal and handling comparisons, sustained browser profiling and physical phone, controller and audio checks remain open. Real-world design and safety decisions require independent validation.
 
 ## Verification
 

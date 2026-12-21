@@ -6,6 +6,16 @@ See the [current release checklist](phase100.md#verification) and [camera profil
 
 For cached production builds see [offline setup and updates](phase70.md#70-offline-operation).
 
+## Prebuilt web app
+
+Download `kinetic-vehicle-lab-v1.0.0-web.zip` from [the stable release](https://github.com/Me-FoxXY/kinetic-vehicle-lab/releases/tag/v1.0.0). Extract it into an empty folder. Open a terminal in the extracted folder containing `index.html`. With Python 3 installed, start a loopback server.
+
+```sh
+python -m http.server 4173 --bind 127.0.0.1
+```
+
+Open [the simulator](http://127.0.0.1:4173/) in a WebGL 2 browser. Stop the server with Ctrl+C. Keep the same address and browser profile to reuse saved lessons and designs. You can also serve the files from the root of a static website. The web build contains compiled files. For source code and tests follow the steps below.
+
 ## Local development
 
 Install Git, Node.js 22.12 or newer and npm. Use a browser with WebGL 2 and Web Workers enabled. Check your tools in a terminal.
@@ -16,10 +26,10 @@ node --version
 npm --version
 ```
 
-Clone with an account that has access to the private repository. If Git asks for authentication, sign in through its credential manager. Keep credentials out of the clone URL.
+Clone the stable release from the public repository. Omit `--branch v1.0.0` to follow the latest development on `main`.
 
 ```sh
-git clone https://github.com/Me-FoxXY/kinetic-vehicle-lab.git
+git clone --branch v1.0.0 https://github.com/Me-FoxXY/kinetic-vehicle-lab.git
 cd kinetic-vehicle-lab
 npm ci
 npm run dev
@@ -66,7 +76,7 @@ On a POSIX shell, use `BROWSER_CHANNEL=msedge npm run test:ui`. The same browser
 
 | Symptom | What to check |
 | --- | --- |
-| Repository unavailable | Check the account used by Git and its access to the private repository. |
+| Repository unavailable | Check the repository URL, network connection and proxy settings. |
 | Blank viewport | Use the HTTP address from the terminal. Check WebGL 2 support and graphics acceleration. Reload after updating the browser or driver. |
 | Motion seems very slow | The engine starts at 0.02×. Check playback, the time scale and whether an event paused the engine. |
 | Low frame rate | Reduce render quality in Monitor. To reduce calculation cost separately, choose the [educational model](engine.md#choosing-fidelity). |
