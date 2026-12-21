@@ -35,6 +35,9 @@ function record() {
     w = s.wheels;
   const row = {
     time_s: s.time,
+    density_kg_m3: s.atmosphere.density,
+    ambient_kPa: s.atmosphere.pressure,
+    altitude_m: s.p.altitude,
     frame_MPa: s.frame.stress,
     flex_mm: s.frame.flexMM,
     fatigue: s.frame.damage,

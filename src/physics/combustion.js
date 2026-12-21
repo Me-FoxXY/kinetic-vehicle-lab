@@ -143,6 +143,7 @@ export function prepareCombustion(
     0.003 * (dropletMicrons / 70) ** 2 * Math.exp((330 - portTemperature) / 38);
   const filmTime = 0.022 * Math.exp((340 - wallTemperature) / 45);
 
+  const slow = p.fidelity === "engineering" ? (p.slowFuel ?? 0) / 100 : 0;
   const atSpark = fuelState(
     {
       shots,
@@ -150,6 +151,7 @@ export function prepareCombustion(
       injectionStart: start,
       injectionDuration: durationSeconds,
       evaporationTime,
+      slow,
       filmTime,
       wet,
     },
@@ -298,6 +300,7 @@ export function prepareCombustion(
     injectionEnd: end,
     injectionDuration: durationSeconds,
     evaporationTime,
+    slow,
     injectorSaturation: p.fuelEnabled && wanted > 0 ? 1 - fuel / wanted : 0,
     actualAfr,
     lambda,
@@ -321,6 +324,23 @@ export function prepareCombustion(
 // Integrate exponential evaporation over the delivered part of a constant-rate
 // injector pulse. The oldest parcels have had longest to evaporate.
 export function fuelState(c, angle, rpm) {
+  // A second, less volatile fraction shares the same metered injection.
+  // Blend inventories before evaluating the ignition kernel and heat release.
+  const a = evaporate(c, angle, rpm);
+  if (!c.slow || !a.injected) return a;
+  const b = evaporate(
+    { ...c, evaporationTime: c.evaporationTime * 3, filmTime: c.filmTime * 2 },
+    angle,
+    rpm,
+  );
+  for (const key of ["wallFilmKg", "airborne", "vaporized"])
+    a[key] += c.slow * (b[key] - a[key]);
+  a.remainingDiameter =
+    (c.dropletMicrons ?? 0) *
+    Math.cbrt(a.airborne / Math.max(1e-18, a.injected * (1 - c.wet)));
+  return a;
+}
+function evaporate(c, angle, rpm) {
   let needle = 0,
     pressureDrop = 0,
     penetration = 0;

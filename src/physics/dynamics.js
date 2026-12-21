@@ -208,7 +208,10 @@ export function aero(car) {
   const cross = p.crosswind / 3.6;
   const vx = u + wind * Math.cos(yaw) - cross * Math.sin(yaw);
   const vy = v - wind * Math.sin(yaw) - cross * Math.cos(yaw);
-  const k = ((0.5 * 1.225 * 293.15) / (p.air + 273.15)) * p.area;
+  const k =
+    0.5 *
+    (car.atmosphere?.density ?? (1.225 * 293.15) / (p.air + 273.15)) *
+    p.area;
   const gap = Math.max(0.02, p.floorGap * 0.001 + z);
   const ground = clamp(0.12 / gap, 0.45, 1.9);
   const wing = 0.014 * p.wingAngle;

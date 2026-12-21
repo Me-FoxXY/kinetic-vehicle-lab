@@ -117,7 +117,7 @@ export function projectCenter(labs, state, load, send) {
  <div class="pc-scroll"><table><thead><tr><th>Signal</th><th>Reading</th><th>Request</th><th>Reply</th></tr></thead><tbody id="pc-frames"></tbody></table></div>
  </section>
  <section id="pc-check" hidden>
- <div class="pc-row">${field("pc-reference", "Reference", ["Engine · GX200", "Vehicle · historical stops", "Engine · import CSV", "Vehicle · import CSV", "EPA · Toyota dynamometer", "EPA · Camry road load"])}<input aria-label="Measured CSV" id="measured-file" type="file" hidden accept=".csv"></div>
+ <div class="pc-row">${field("pc-reference", "Reference", ["Engine · GX200", "Vehicle · historical stops", "Engine · import CSV", "Vehicle · import CSV", "EPA · Toyota dynamometer", "EPA · Camry road load", "EPA · Fuel and efficiency fit"])}<input aria-label="Measured CSV" id="measured-file" type="file" hidden accept=".csv"></div>
  <p id="pc-format"></p>
  <div class="pc-actions"><button id="run-fit" class="pc-primary">Run validation</button><button id="save-report" disabled>Export report</button></div><div id="evidence-output"></div>
  </section>
@@ -349,6 +349,7 @@ export function projectCenter(labs, state, load, send) {
       "CSV · speed_kmh,distance_m · 6–60 stops. Odd rows fit a delay and constant deceleration, even rows check the fit. Baseline uses the configured vehicle on a flat bench.",
       "EPA Tier 2 · 37 high-load dynamometer observations in 14 speed bins. Fixed 2.5 L inline-four approximation. Alternate speed groups fit and check charge scale.",
       "EPA 2024 Camry · target forces from published coefficients. Compare current rolling resistance and drag, then fit drag area only. These are calculated targets.",
+      "Compare the Toyota high-load engine against a fuel and efficiency calibration. Inspect the loss breakdown in the report. This fit applies only to this reference.",
     ][i];
     $("evidence-output").replaceChildren();
     $("save-report").disabled = true;
@@ -375,7 +376,7 @@ export function projectCenter(labs, state, load, send) {
     if (imported && (!file || file.size > 100000))
       throw Error("Select a CSV under 100 kB");
     const data = {
-      type: ["engine", "road", "engine", "road", "toyota", "load"][i],
+      type: ["engine", "road", "engine", "road", "toyota", "load", "energy"][i],
       seed: state(),
       road: labs.profile(),
       csv: imported ? await file.text() : "",
