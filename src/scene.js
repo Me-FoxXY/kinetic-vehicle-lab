@@ -753,6 +753,40 @@ export function createScene(container, onSelect = () => {}) {
           0,
           z + pitch / 2,
         );
+        // Split bearing cap, shell lips and paired clamping studs.
+        for (const dz of [-0.127, 0.127])
+          mesh(
+            block,
+            new THREE.TorusGeometry(0.355, 0.017, 5, 24),
+            mats.copper,
+            0,
+            0,
+            z + pitch / 2 + dz,
+          );
+        for (const dir of [-1, 1]) {
+          box(
+            block,
+            0.18,
+            0.156,
+            0.24,
+            mats.cast,
+            dir * 0.407,
+            -0.142,
+            z + pitch / 2,
+            0.025,
+          );
+          cyl(
+            block,
+            0.052,
+            0.34,
+            mats.steel,
+            dir * 0.407,
+            -0.06,
+            z + pitch / 2,
+            12,
+          );
+          bolt(block, dir * 0.407, -0.25, z + pitch / 2);
+        }
         for (const dir of [-1, 1])
           box(
             block,
@@ -807,6 +841,16 @@ export function createScene(container, onSelect = () => {}) {
         ).rotation.x = Math.PI / 2;
         for (const sign of [-1, 1]) {
           const x = sign * (bore + 0.05);
+          // Through-studs, compressed elastomer seats and oilway sealing beads.
+          cyl(passages, 0.046, 0.66, mats.steel, x, deck + 0.132, z, 12);
+          mesh(
+            passages,
+            new THREE.TorusGeometry(0.069, 0.014, 5, 18),
+            mats.black,
+            x,
+            deck - 0.019,
+            z,
+          ).rotation.x = Math.PI / 2;
           washers.push(new THREE.Matrix4().makeTranslation(x, deck + 0.478, z));
           for (const dz of [-0.6, 0.6]) {
             mesh(
@@ -1084,6 +1128,24 @@ export function createScene(container, onSelect = () => {}) {
             spring.position.set(x, deck + 0.3, z);
             const coils = [];
             for (const dz of [-0.3, 0.3]) {
+              mesh(
+                passages,
+                new THREE.TorusGeometry(0.068, 0.019, 6, 18),
+                mats.rubber,
+                x,
+                deck + 0.51,
+                z + dz,
+              ).rotation.x = Math.PI / 2;
+              cyl(
+                passages,
+                0.082,
+                0.12,
+                mats.copper,
+                x,
+                deck + 0.43,
+                z + dz,
+                12,
+              );
               cyl(valve, 0.049, 0.74, mats.chrome, 0, 0.28, dz, 12);
               cyl(valve, 0.2, 0.055, mats.steel, 0, -0.015, dz);
               cyl(valve, 0.15, 0.06, mats.steel, 0, 0.7, dz, 16);
@@ -2214,9 +2276,17 @@ export function createScene(container, onSelect = () => {}) {
             ? pair.userData.coarse
             : pair.userData.detail;
     }
+    // A road shadow depends on the vehicle pose, not camera orbit or wheel spin.
+    const roadShadow = roadMode && roadView !== "Cockpit";
     if (
       now - lastShadow >=
-        (economical ? 65 : budget.mode === "quality" ? 0 : 32) ||
+        (economical
+          ? 80
+          : roadShadow
+            ? 40
+            : budget.mode === "quality"
+              ? 0
+              : 32) ||
       !(roadMode || current?.running)
     ) {
       renderer.shadowMap.needsUpdate = true;

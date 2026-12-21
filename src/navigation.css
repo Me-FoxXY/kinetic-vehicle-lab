@@ -1029,3 +1029,23 @@
     font-size: 14px;
   }
 }
+
+#find-list > div {
+  display: grid;
+  grid-template-columns: 38px minmax(0,1fr);
+  align-items: center;
+}
+#find-list button.find-pin {
+  display: grid;
+  grid-template-columns: 1fr;
+  padding: 0;
+  place-items: center;
+  color: #a1aeb6;
+  min-height: 38px;
+  font-size: 20px;
+}
+#find-list button.find-pin[aria-pressed="true"] { color: #f6c474; }
+#find-list .find-action { min-width: 0; white-space: normal; }
+#find-list .find-action span { overflow-wrap: anywhere; }
+#find-groups { gap: 2px; }
+#find-groups button { padding-inline: 8px; }

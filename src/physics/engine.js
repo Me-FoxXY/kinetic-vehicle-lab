@@ -877,6 +877,7 @@ export function sampleCycle(cycle, angle, rpm = cycle.p.rpm) {
   state.fuelSpray = sampleFuelSpray(
     {
       ...cycle.p,
+      gasDensity: state.pressure / (287 * state.temperature),
       deltaP: delivery.pressureDrop || combustion.deltaP,
       penetration: delivery.penetration,
       needle: delivery.needle,

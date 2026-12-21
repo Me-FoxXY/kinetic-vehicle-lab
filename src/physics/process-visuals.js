@@ -12,15 +12,22 @@ export function sampleFuelSpray(p, angle, active) {
         (2 * (p.deltaP ?? p.rail) * 1e5) / (p.model === "D4" ? 835 : 745),
       );
     const depth = Math.min(0.047, p.depth * 0.92);
+    // Wider plume at low chamber density, narrowing as ambient density rises.
+    const slope = Math.max(
+      0.22,
+      Math.min(0.75, 0.58 * (1.2 / (p.gasDensity || 1.2)) ** 0.18),
+    );
     return Array.from({ length: directPoints }, (_, i) => {
-      const d = p.penetration? Math.min(depth,p.penetration)*(i+1)/directPoints :
-        ((speed * (angle - p.injectionStart)) / (p.rpm * 6) +
-          (i * depth) / directPoints) %
-        depth;
+      const d = p.penetration
+        ? (Math.min(depth, p.penetration) * (i + 1)) / directPoints
+        : ((speed * (angle - p.injectionStart)) / (p.rpm * 6) +
+            (i * depth) / directPoints) %
+          depth;
+      const spread = Math.min(d * slope, p.bore * 0.00047);
       return {
-        x: Math.sin(i * 2.4) * d * 0.58,
+        x: Math.sin(i * 2.4) * spread,
         y: -d,
-        z: Math.cos(i * 2.4) * d * 0.58,
+        z: Math.cos(i * 2.4) * spread,
       };
     });
   }
@@ -32,7 +39,9 @@ export function sampleFuelSpray(p, angle, active) {
     flight = length / speed;
   const time = (angle - p.injectionStart) / (p.rpm * 6);
   return Array.from({ length: portPoints }, (_, i) => {
-    const age = p.penetration?Math.min(flight,p.penetration/speed)*(i+1)/portPoints:(time + (i * flight) / portPoints) % flight,
+    const age = p.penetration
+        ? (Math.min(flight, p.penetration / speed) * (i + 1)) / portPoints
+        : (time + (i * flight) / portPoints) % flight,
       t = age / flight,
       spread = 0.004 * t;
     return {
@@ -62,6 +71,12 @@ export function sampleGasTracers(state, rpm) {
         y:
           0.016 - 0.018 * (intake ? t : 1 - t) ** 2 + Math.sin(i * 2.4) * 0.002,
         z: (i % 2 ? 1 : -1) * 0.015 * (intake ? t : 1 - t),
+        // Steady 1-D convection with an effective port conductance of 3 W/K.
+        gasK: intake
+          ? state.temperature
+          : 410 +
+            (state.temperature - 410) *
+              Math.exp((-3 * t) / (Math.abs(flow) * 1100)),
         direction: Math.sign(flow),
         speed,
       };
@@ -115,7 +130,7 @@ export function sampleOilVisuals(p, rpm, angle, time, flow, inventory) {
   const circulationPhase = inventory.circulationPhase;
   const leak = [];
   // A pressure-dependent leak jet falls under gravity from a lower gallery seal.
-  const speed = 0.12 * Math.sqrt((2 * flow.pressure) / 850),
+  const speed = p.oilLeak > 0 ? flow.leakFlow / (p.oilLeak * 1e-6) : 0,
     height = 0.135;
   const flight =
     (2 * height) / (Math.sqrt(speed * speed + 2 * 9.81 * height) + speed);
@@ -125,6 +140,9 @@ export function sampleOilVisuals(p, rpm, angle, time, flow, inventory) {
       x: 0.095,
       y: -0.08 - speed * age - 4.905 * age * age,
       z: 0.18,
+      radius: Math.sqrt(
+        flow.leakFlow / (Math.PI * Math.max(0.001, speed + 9.81 * age)),
+      ),
       active: flow.leakFlow > 1e-10,
     });
   }
@@ -133,7 +151,31 @@ export function sampleOilVisuals(p, rpm, angle, time, flow, inventory) {
     drain,
     leak,
     circulationPhase,
+    jetSpeed: speed,
+    splashScale: Math.min(
+      1.5,
+      Math.cbrt(Math.max(0, flow.splashFlow) / 0.00008),
+    ),
     puddleRadius: Math.sqrt(inventory.leakedLitres / 1000 / (Math.PI * 0.003)),
     sumpFraction: Math.min(1, inventory.sumpLitres / 9),
+  };
+}
+
+// External radiator drain through a nominal 3 mm opening. Rate is the
+// user-specified leak. Gasket losses and venting never enter the puddle.
+export function coolantStream(lpm, litres, time, height) {
+  const speed = lpm / (60000 * Math.PI * 0.0015 ** 2);
+  const flight =
+    (2 * height) / (Math.sqrt(speed ** 2 + 19.62 * height) + speed);
+  return {
+    speed,
+    radius: Math.sqrt(litres / (1000 * Math.PI * 0.002)),
+    drops:
+      lpm > 0
+        ? Array.from({ length: 14 }, (_, i) => {
+            const t = (time + (i * flight) / 14) % flight;
+            return speed * t + 4.905 * t * t;
+          })
+        : [],
   };
 }

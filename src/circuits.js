@@ -171,6 +171,12 @@ export function makeCircuits(
     22,
     true,
   ]);
+  const spill = new T.InstancedMesh(sphere, dot, 14);
+  spill.frustumCulled = false;
+  const puddle = new T.Mesh(new T.CircleGeometry(1, 48), cold.clone());
+  puddle.rotation.x = -Math.PI / 2;
+  puddle.material.opacity = 0.6;
+  cooling.add(spill, puddle);
   const pump = mesh(
     cooling,
     new T.CylinderGeometry(0.52, 0.52, 0.46, 32),
@@ -229,6 +235,20 @@ export function makeCircuits(
       cooling.visible = system === "cooling";
       oil.visible = system === "lubrication";
       if (cooling.visible) {
+        const { drops, radius } = s.cooling.leak;
+        spill.count = drops.length;
+        drops.forEach((d, i) => put(spill, i, v.set(6.39, -0.7 - d * 20, z)));
+        spill.instanceMatrix.needsUpdate = true;
+        puddle.visible = radius > 0;
+        puddle.position.set(6.39, spec.radial ? -9.27 : -4.27, z);
+        puddle.scale.setScalar(radius * 20);
+        if (s.cooling.outletK != null)
+          cold.color.setHSL(
+            0.54 -
+              0.38 * Math.min(1, Math.max(0, (s.cooling.outletK - 310) / 90)),
+            0.9,
+            0.54,
+          );
         hot.opacity = 0.18 + 0.34 * Math.min(1, s.cooling.radiatorFlow / 30);
         cold.opacity = 0.18 + 0.35 * Math.min(1, s.cooling.pumpFlow / 45);
         let n = 0;

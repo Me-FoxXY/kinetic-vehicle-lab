@@ -26,7 +26,7 @@ import {
   oilBalance,
   refillOil,
 } from "./lubrication.js";
-import { sampleOilVisuals } from "./process-visuals.js";
+import { sampleOilVisuals, coolantStream } from "./process-visuals.js";
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 export function torqueProfile(maps) {
@@ -70,6 +70,7 @@ export class EngineRun {
     this.condition = newCondition(this.config.count);
     this.feedback = resetFeedback();
     this.soc = 0.9;
+    this.externalCoolant = 0;
     this.ventedCoolant = this.rotorAngle = this.spool = this.lostCoolant = 0;
     const k = this.config.ambientTemp + 273.15;
     this.thermal = cold
@@ -360,10 +361,15 @@ export class EngineRun {
       );
       if (this.soc === 0 && this.systems.batteryWatts < 0)
         return this.stop("Battery depleted");
+      const beforeLeak = this.lostCoolant;
       this.lostCoolant = Math.min(
         Math.max(this.lostCoolant, 8 * (1 - p.coolantLoss / 100)),
         this.lostCoolant + ((p.coolantLeak + p.gasket * 0.006) * dt) / 60,
       );
+      if (p.coolantLeak > 0)
+        this.externalCoolant +=
+          ((this.lostCoolant - beforeLeak) * p.coolantLeak) /
+          (p.coolantLeak + p.gasket * 0.006);
       const nextAngle = this.angle + this.rpm * 6 * dt;
       const wrapped = nextAngle >= p.period;
       this.angle = nextAngle % p.period;
@@ -605,6 +611,15 @@ export class EngineRun {
       config: p,
       cooling: {
         ...cooling,
+        externalLitres: this.externalCoolant,
+        leak: coolantStream(
+          this.stopped || this.lostCoolant >= 8 * (1 - p.coolantLoss / 100)
+            ? 0
+            : p.coolantLeak,
+          this.externalCoolant,
+          this.time,
+          (layout(p).radial ? 9.3 - 0.7 : 4.3 - 0.7) / 20,
+        ),
         phase: this.pumpPhase,
         radiatorPhase: this.radiatorPhase,
       },
