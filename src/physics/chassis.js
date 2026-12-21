@@ -24,6 +24,17 @@ export const chassis = {
   pressure: 230,
   air: 20,
   lsd: 0,
+  absSlip: 17,
+  absBand: 0,
+  tcSlip: 16,
+  escGain: 100,
+  railWall: 3,
+  railE: 210,
+  fatigueMPa: 120,
+  yieldMPa: 350,
+  riderShift: 0,
+  riderTime: 220,
+  balance: 100,
   abs: false,
   tc: false,
   esc: false,
@@ -111,7 +122,7 @@ export function controls(car, dt) {
   const speed = Math.abs(car.u),
     direction = Math.sign(car.u || 1);
   const spinning = w.some(
-    (t) => t.share > 0 && t.slip * Math.sign(car.ratio) > 0.16,
+    (t) => t.share > 0 && t.slip * Math.sign(car.ratio) > p.tcSlip / 100,
   );
   car.traction = clamp(
     (car.traction ?? 1) + (p.tc && spinning ? -5 : 1.3) * dt,
@@ -119,29 +130,33 @@ export function controls(car, dt) {
     1,
   );
   if (!p.tc) car.traction = 1;
+  const cap =
+    (9.81 * p.grip * surfaceGrip[p.surface] * weatherGrip[p.weather]) /
+    Math.max(1, speed);
   const desired = clamp(
     (car.u * Math.tan(car.steering * rad)) / p.wheelbase,
-    -9 / Math.max(1, speed),
-    9 / Math.max(1, speed),
+    -cap,
+    cap,
   );
   car.yawError = desired - car.rate;
-  let intervention =
-    p.esc && speed > 5
-      ? clamp((Math.abs(car.yawError) - 0.07) * 1.4, 0, 0.65)
+  car.sideslip = Math.atan2(car.v, Math.max(speed, 1));
+  const correction = car.yawError + 0.8 * car.sideslip * direction;
+  const intervention =
+    p.esc && speed > 5 && p.track > 0
+      ? clamp(((Math.abs(correction) - 0.07) * 1.4 * p.escGain) / 100, 0, 0.65)
       : 0;
   for (let i = 0; i < 4; i++) {
     const t = w[i];
     const wheel =
-      (car.yawError * direction > 0 ? 0 : 1) +
-      (desired * car.yawError > 0 ? 2 : 0);
+      (correction * direction > 0 ? 0 : 1) + (desired * correction > 0 ? 2 : 0);
     t.stabilityBrake = i === wheel ? intervention : 0;
     const active = p.abs && speed > 2 && (p.brake || t.stabilityBrake);
+    const error = -t.slip * direction - p.absSlip / 100;
+    // +1 build, 0 hold, -1 dump. A dead band avoids valve chatter.
+    const band = p.absBand / 100;
+    t.valve = !active ? 0 : error > band ? -1 : error <= -band ? 1 : 0;
     t.modulation = active
-      ? clamp(
-          t.modulation + dt * (t.slip * direction < -0.17 ? -16 : 5),
-          0.04,
-          1,
-        )
+      ? clamp(t.modulation + dt * (t.valve < 0 ? -16 : 5 * t.valve), 0.04, 1)
       : 1;
     t.fade = clamp(1 - Math.max(0, t.brakeTemp - 350) / 500, 0.28, 1);
   }

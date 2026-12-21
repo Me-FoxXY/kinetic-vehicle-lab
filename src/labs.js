@@ -91,6 +91,32 @@ const groups = [
     ],
   ],
   [
+    "Brake & stability tuning",
+    [
+      ["absBand", "ABS hold band ±", 0, 4, 0.5, "%"],
+      ["absSlip", "ABS slip target", 5, 30, 1, "%"],
+      ["tcSlip", "Traction slip limit", 5, 35, 1, "%"],
+      ["escGain", "Yaw correction", 0, 180, 5, "%"],
+    ],
+  ],
+  [
+    "Frame section",
+    [
+      ["railWall", "Rail wall", 1, 8, 0.25, "mm"],
+      ["railE", "Elastic modulus", 50, 220, 5, "GPa"],
+      ["yieldMPa", "Yield strength", 100, 1000, 10, "MPa"],
+      ["fatigueMPa", "Amplitude at 1M cycles", 40, 500, 5, "MPa"],
+    ],
+  ],
+  [
+    "Motorcycle rider",
+    [
+      ["riderShift", "Body shift (+ left)", -200, 200, 10, "mm"],
+      ["riderTime", "Response time", 80, 800, 20, "ms"],
+      ["balance", "Balance gain", 40, 160, 5, "%"],
+    ],
+  ],
+  [
     "Alignment & suspension",
     [
       ["unsprung", "Unsprung mass per wheel", 25, 75, 1, "kg"],
@@ -263,6 +289,9 @@ export function setupLabs(
        `<label>${["View", "Powertrain", "Test road", "Dynamics", "Gearbox", "Drive", "Front suspension", "Surface", "Weather"][i]}<select id="option-${k}">${opts.map((v) => `<option value="${v}">${v === "strut" ? "MacPherson" : v === "wishbone" ? "Double wishbone" : v}</option>`).join("")}</select></label>`,
    )
    .join("")}</div>
+ <details class="settings-group" id="load-state"><summary>Braking &amp; frame loads</summary>
+ <div id="load-values" class="road-rows"></div>
+ <p class="hint">Equivalent twin rails. Fatigue sums stress reversals since reset. For comparisons only.</p></details>
  <details class="settings-group" id="power-state"><summary>Electric drive monitor</summary>
  <p class="hint">Choose Electric or Hybrid. To charge, park in neutral with throttle released, set station power under Motor &amp; battery and resume playback.</p>
  <div id="power-values" class="road-rows"></div></details>
@@ -532,6 +561,8 @@ export function setupLabs(
         adv && settings.transmission === "Automatic";
     const bike = settings.architecture === "Motorcycle";
     $("option-dynamics").disabled = bike || settings.course === "Wind tunnel";
+    for (const key of ["riderShift", "riderTime", "balance"])
+      $("road-" + key).disabled = !bike;
     $("option-drive").disabled = bike;
     $("panel-controls").hidden = bike;
     $("roll-test").hidden = bike;
@@ -886,6 +917,42 @@ export function setupLabs(
     }
     for (const id of ["road-pause", "hard-stop", "bump"])
       $(id).disabled = s.locked;
+    if ($("load-state").open) {
+      const a = s.frame;
+      $("load-values").innerHTML =
+        row(
+          "ABS modulation",
+          w.map((t) => f(100 * t.modulation, 0)).join(" / "),
+          "%",
+        ) +
+        row("Traction cut", f(100 * (1 - (s.traction ?? 1)), 1), "%") +
+        row(
+          "ESC demand",
+          f(100 * Math.max(...w.map((t) => t.stabilityBrake ?? 0)), 1),
+          "%",
+        ) +
+        row("Sideslip", f(((s.sideslip ?? 0) * 180) / Math.PI, 2), "°") +
+        row("Stress / peak", f(a.stress, 1) + " / " + f(a.peak, 1), "MPa") +
+        row(
+          "Yield / stress",
+          a.stress > 0 ? f(p.yieldMPa / a.stress, 2) : "—",
+          "×",
+        ) +
+        row("Midspan flex", f(a.flexMM, 2), "mm") +
+        row("Damage fraction", a.damage.toExponential(2)) +
+        row("Half cycles", a.halfCycles) +
+        (p.architecture === "Motorcycle"
+          ? row("Rider shift", f(s.riderOffset * 1000, 1), "mm") +
+            row(
+              "Lean / target",
+              f((-s.roll * 180) / Math.PI, 1) +
+                " / " +
+                f((-s.leanTarget * 180) / Math.PI, 1),
+              "°",
+            ) +
+            row("Gyro moment", f(s.gyroNm, 1), "N·m")
+          : "");
+    }
     if ($("power-state").open) {
       $("power-values").innerHTML =
         p.propulsion === "Combustion"

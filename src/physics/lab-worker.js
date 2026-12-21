@@ -35,6 +35,14 @@ function record() {
     w = s.wheels;
   const row = {
     time_s: s.time,
+    frame_MPa: s.frame.stress,
+    flex_mm: s.frame.flexMM,
+    fatigue: s.frame.damage,
+    rider_shift_mm: s.riderOffset * 1000,
+    lean_target_rad: -s.leanTarget,
+    gyro_Nm: s.gyroNm,
+    sideslip_rad: s.sideslip,
+    traction_factor: s.traction,
     entry_kmh: entry.entrySpeed,
     entry_mass_kg: entry.mass,
     entry_surface: entry.surface,
@@ -156,6 +164,9 @@ function record() {
       "camber",
     ])
       row[name + "_" + k] = wheel[k];
+    row[name + "_abs_valve"] = wheel.valve;
+    row[name + "_pressure_fraction"] = wheel.modulation;
+    row[name + "_esc_fraction"] = wheel.stabilityBrake;
     row[name + "_pad_mm"] = wheel.parts.Pads;
     row[name + "_disc_mm"] = wheel.parts.Disc;
     row[name + "_hub_m_s"] = wheel.hubRate;
