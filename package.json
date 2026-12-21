@@ -8,6 +8,8 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
     "profile": "node tests/profile.mjs",
+    "test:soak": "node tests/soak.mjs",
+    "test:learn": "node tests/learning.mjs",
     "test:ui": "node tests/navigation.mjs",
     "test:release": "npm run build && node tests/release.mjs",
     "test": "node --test tests/*.test.js"

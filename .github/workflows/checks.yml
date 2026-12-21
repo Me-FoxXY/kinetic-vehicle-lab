@@ -29,3 +29,5 @@ jobs:
         run: npm run test:ui
       - name: Build and test the production app in Chrome
         run: npm run test:release
+      - name: Test practice, draft recovery and offline lessons
+        run: npm run test:learn

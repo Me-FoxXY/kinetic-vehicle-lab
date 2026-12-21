@@ -766,6 +766,7 @@ worker.onmessage = ({ data }) => {
         `Loop work ${fmt(work, 2)} J · IMEP ${fmt(work / swept / 1e5, 2)} bar`;
     }
   } else {
+    requestAnimationFrame(() => send("presented"));
     if (labs.engine() && monitor.feed(data.state, false)) return;
     const oldConfig = state?.config;
     state = data.state;
