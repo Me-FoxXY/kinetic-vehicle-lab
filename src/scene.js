@@ -2477,7 +2477,10 @@ export function createScene(container, onSelect = () => {}) {
         orbit.minDistance = 0.1;
         orbit.maxDistance = 150;
         const eye = cockpit
-          ? V(0.33, 1.118, -0.18)
+          ? (s.p.architecture === "Motorcycle"
+              ? V(s.riderOffset, 1.48, 0.08)
+              : V(0.33, 1.118, -0.18)
+            )
               .applyQuaternion(rig.body.quaternion)
               .add(rig.body.position)
           : V(0, 2.47, -7.8);
@@ -2499,9 +2502,9 @@ export function createScene(container, onSelect = () => {}) {
         const offset = detail
           ? V(16.5, 11, -10)
           : s.p.architecture === "Motorcycle"
-            ? V(16, 12, 16)
+            ? V(19.5, 11, 15.5)
             : V(31, 24, 35);
-        if (!detail && s.p.architecture === "Motorcycle") orbit.target.y = 3;
+        if (!detail && s.p.architecture === "Motorcycle") orbit.target.y = 3.95;
         if (roadView === "Variator") {
           orbit.target.set(0.55, 2.73, 2.01);
           offset.set(2.2, 4.6, -5.4);

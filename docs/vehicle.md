@@ -73,7 +73,7 @@ Under **Vehicle setup**, choose front, rear or all-wheel drive. Adjust front tor
 
 - Front-view suspension geometry approximates upper and lower wishbone arcs or a MacPherson front strut. Toe, caster, camber, roll and compression change wheel angles. Load and inflation affect deflection and rolling radius.
 - Per-wheel slip work and rolling losses heat tyres. An ideal-gas approximation updates gauge pressure. Wear accumulates with sliding work. Brake torque and wheel speed heat each disc, with progressive fade above 350 °C. Airflow cools the tyres and discs, including after stopping.
-- Optional ABS modulates wheel braking using slip. Traction control reduces clutch torque capacity. Stability control brakes one wheel based on yaw-rate error. These simplified feedback controllers and empirical grip multipliers model tendencies only. Weather changes available grip without simulating water flow.
+- Optional ABS modulates wheel braking using slip. Traction control reduces clutch torque capacity. Stability control uses yaw-rate error and sideslip to brake one wheel on two-track vehicles. See [braking and stability](phase90.md#87-braking-and-stability). These simplified feedback controllers and empirical grip multipliers model tendencies only. Weather changes available grip without simulating water flow.
 
 ## Tyre load and roll control
 
@@ -104,9 +104,11 @@ The road CSV adds gearbox type, shift error, clutch and synchronizer heat, outgo
 
 ## Hybrid and electric drive
 
-Open **Vehicle → Vehicle setup → Powertrain**. Select **Hybrid** or **Electric** and adjust **Motor & battery**. Hybrid electric demand splits the pedal command, so the actual power split depends on speed, engine load, clutch slip and torque limits. Electric mode uses a fixed reduction with drive, neutral and reverse. Vehicle mass includes the chosen hardware. Editing charge or pack capacity initializes a fresh battery and energy counters.
+See [charging and health](phase90.md#83-battery-and-charging) for interlocks and energy accounting, and [hybrid power split](phase90.md#84-hybrid-power-split) for reserve controls.
 
-Use **Launch** and **Brake test**. Motor and battery power are positive during propulsion. Negative battery power indicates charging. A 320–400 V open-circuit source and 75 mΩ resistance give terminal power I(V − IR). The model caps torque, power and current, tapers regeneration at low speed or high charge, and limits current when hot. Stored energy changes by the integral of open-circuit voltage times current. The motor, inverter and pack use illustrative losses. Friction brakes supply the remaining wheel demand. The road CSV includes signed electrical signals, recovered Wh and service dimensions.
+Open **Vehicle → Vehicle setup → Powertrain**. Select **Hybrid** or **Electric** and adjust **Motor & battery**. Hybrid electric demand splits the pedal command, so the actual power split depends on speed, engine load, clutch slip and torque limits. Electric mode uses a fixed reduction with drive, neutral and reverse. Vehicle mass includes the chosen hardware. Editing charge, initial health or pack capacity initializes a fresh battery and energy counters.
+
+Use **Launch** and **Brake test**. Motor and battery power are positive during propulsion. Negative battery power indicates charging. A 320–400 V open-circuit source and 75 mΩ base resistance adjusted for health and cold give terminal power I(V − IR). The model caps torque, power and current, tapers regeneration at low speed or high charge, and limits current when hot. Stored energy changes by the integral of open-circuit voltage times current. The motor, inverter and pack use illustrative losses. Friction brakes supply the remaining wheel demand. The road CSV includes signed electrical signals, recovered Wh and service dimensions.
 
 ## Vehicle assembly
 

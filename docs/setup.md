@@ -2,7 +2,7 @@
 
 [Project](../README.md) / [Documentation](README.md)
 
-The [current release checklist](phase80.md#verification) includes desktop compatibility and profiling instructions.
+See the [current release checklist](phase90.md#verification) and [camera profiling instructions](phase80.md#verification).
 
 For cached production builds see [offline setup and updates](phase70.md#70-offline-operation).
 

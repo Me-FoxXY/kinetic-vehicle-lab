@@ -4,7 +4,7 @@
 
 # Kinetic Vehicle Lab
 
-[**v1.0.0-rc.2**](docs/phase80.md) · [Simulator checks](https://github.com/Me-FoxXY/kinetic-vehicle-lab/actions/workflows/checks.yml) · [Branches](https://github.com/Me-FoxXY/kinetic-vehicle-lab/branches) · [Contributing](CONTRIBUTING.md)
+[**v1.0.0-rc.3**](docs/phase90.md) · [Simulator checks](https://github.com/Me-FoxXY/kinetic-vehicle-lab/actions/workflows/checks.yml) · [Branches](https://github.com/Me-FoxXY/kinetic-vehicle-lab/branches) · [Contributing](CONTRIBUTING.md)
 
 Inspect a firing engine, measure its output on a dynamometer and drive the resulting powertrain in a browser. Choose from **21 engine configurations** and follow the energy from fuel injection and ignition to wheel torque and vehicle motion.
 
@@ -34,7 +34,19 @@ On Windows, you can double-click **Start Simulator.cmd** after cloning. It insta
 3. Choose **Burn** on the [combustion timeline](docs/user-guide.md#combustion-timeline) to pause at 50% burn progress. Drag across the 720° cycle to compare injection, spark, combustion and exhaust.
 4. Open **Engineering data**. Compare the crank angles of peak heat release and peak cylinder pressure. Export the cylinder cycle as CSV to inspect the samples.
 
-## New in phases 71–80
+## New in phases 81–90
+
+Try **Projects → Builder → Sports sedan**, then **Optimize → Run search**. The simulator tests ignition timing and mixture at three speeds, lists rejected candidates and lets you copy a result back to the draft. You can also minimize stopping distance or try the diesel pickup. [Follow the experiment](docs/phase90.md#90-parameter-search).
+
+| Workspace | What to try |
+| --- | --- |
+| Engine | Compare diesel pilot injection, rail pressure, turbo sizing, blower drive power and catalyst warm-up. |
+| Vehicle setup | Charge a parked EV, adjust hybrid reserve or trace regenerative braking alongside ABS. |
+| Vehicle | Compare rail deflection over a bump or shift a motorcycle rider's weight during a turn. |
+
+See the [phase guide](docs/phase90.md) for the equations, CSV channels, screenshots and limits. The new models support simulation experiments. They still need independent measurements for hardware validation.
+
+## Phases 71–80
 
 Press **Ctrl K** to find a control. Star the ones you use most, or return to the last six through **Recent**. The [phase guide](docs/phase80.md) explains the new controls, assumptions and measured performance.
 
@@ -128,4 +140,4 @@ See [engine fidelity and limits](docs/engine.md), [vehicle dynamics](docs/vehicl
 | `npm run build` | Generate the static app in `dist/`. |
 | `npm run preview` | Serve the current build locally. |
 
-[Release checks and browser results](docs/phase80.md#verification) · [Developer guide](docs/architecture.md) · [Documentation and phase index](docs/README.md) · [Engineering references](docs/references.md)
+[Release checks and browser results](docs/phase90.md#verification) · [Developer guide](docs/architecture.md) · [Documentation and phase index](docs/README.md) · [Engineering references](docs/references.md)

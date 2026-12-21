@@ -1,3 +1,4 @@
+import { railLoads } from "./structure.js";
 import {
   dynamicsDefaults,
   newDrive,
@@ -134,6 +135,15 @@ export class Vehicle {
     this.flight = 0;
     this.rollover = false;
     this.lifted = 0;
+    this.frame = {
+      stress: 0,
+      peak: 0,
+      flexMM: 0,
+      damage: 0,
+      direction: 0,
+      halfCycles: 0,
+    };
+    this.riderOffset = this.gyroNm = this.leanTarget = 0;
     this.pack = newPack(p);
     this.locked = false;
     this.carriers = [0, 0];
@@ -237,6 +247,11 @@ export class Vehicle {
       requestShift(this, changes.gear);
     if (changes.propulsion === "Combustion")
       Object.assign(this.pack, {
+        gridW: 0,
+        motorLossW: 0,
+        copperW: 0,
+        ironW: 0,
+        inverterW: 0,
         axle: 0,
         shaftW: 0,
         watts: 0,
@@ -265,7 +280,11 @@ export class Vehicle {
         w.bump = 0;
       }
     }
-    if (changes.charge !== undefined || changes.packKWh !== undefined)
+    if (
+      changes.charge !== undefined ||
+      changes.packKWh !== undefined ||
+      changes.initialHealth !== undefined
+    )
       this.pack = newPack(this.p);
     const ev = this.p.propulsion === "Electric";
     if (ev && this.p.gear > 0) this.p.gear = 1;
@@ -412,6 +431,7 @@ export class Vehicle {
     torque -= box.secondary;
     if (advanced) this.rack = rack(this, dt);
     else this.steering += clamp(p.steer - this.steering, -dt * 85, dt * 85);
+    const lastFork = ws[0].steer;
     const angles = ackermann(this.steering, p.wheelbase, p.track);
     if (bike) {
       // Transient countersteer as the rider starts the lean.
@@ -555,20 +575,23 @@ export class Vehicle {
       w.vx = vx;
       w.vy = vy;
       const slide = 1 - 0.17 * clamp((Math.abs(w.slip) - 0.22) / 0.6, 0, 1);
+      const camberInput = bike
+        ? -0.09 * Math.sin(this.roll)
+        : (i % 2 ? -1 : 1) * 0.14 * w.camber;
       relaxForce(
         w,
         advanced
           ? combined(
               p,
               vx,
-              vy - (i % 2 ? -1 : 1) * 0.14 * w.camber * Math.abs(vx),
+              vy - camberInput * Math.abs(vx),
               w.omega * w.radius,
               w.load,
               w.mu,
             )
           : tyre(
               vx,
-              vy - (i % 2 ? -1 : 1) * 0.14 * w.camber * Math.abs(vx),
+              vy - camberInput * Math.abs(vx),
               w.omega * w.radius,
               w.load,
               w.mu * slide,
@@ -734,8 +757,28 @@ export class Vehicle {
         (sprung * p.wheelbase ** 2 * 0.22)) *
       dt;
     if (bike) {
-      const target = clamp(-Math.atan2(this.ay, G), -0.88, 0.88);
-      this.droll += dt * (65 * (target - this.roll) - 13 * this.droll);
+      // The rider is included in total mass. A positive shift moves the
+      // combined CG left and reduces required frame lean in a left turn.
+      this.riderOffset +=
+        (p.riderShift / 1000 - this.riderOffset) *
+        (1 - Math.exp((-1000 * dt) / p.riderTime));
+      this.leanTarget = clamp(
+        -Math.atan2(this.ay, G) +
+          Math.atan2(75 * this.riderOffset, p.mass * p.cg),
+        -0.88,
+        0.88,
+      );
+      const forkRate = (angles[0] - lastFork) / dt;
+      this.gyroNm =
+        wheelI *
+        ((ws[0].omega + ws[1].omega) * (this.rate + forkRate) +
+          (ws[2].omega + ws[3].omega) * this.rate);
+      const gain = p.balance / 100;
+      this.droll +=
+        dt *
+        (65 * gain * (this.leanTarget - this.roll) -
+          13 * Math.sqrt(gain) * this.droll +
+          this.gyroNm / (sprung * p.cg ** 2));
     } else
       this.droll +=
         ((mr + p.cg * (fy - (this.airflow?.side ?? 0))) /
@@ -773,6 +816,7 @@ export class Vehicle {
       this.elapsed100 += dt;
       if (this.u >= 100 / 3.6) this.zero100 = this.elapsed100;
     }
+    railLoads(this, sprung);
     sampleTrial(this);
     this.transfer += box.secondary;
     return this.transfer;

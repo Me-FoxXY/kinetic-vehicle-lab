@@ -8,6 +8,13 @@ export const equipment = {
   variation: 4,
   needleMs: 0.24,
   railDrop: 10,
+  railVolume: 32,
+  railPump: 320,
+  pilotPct: 12,
+  catAge: 0,
+  compressorSize: 100,
+  blowerRatio: 2.1,
+  beltLoss: 7,
   baffles: 50,
   benchG: 0,
   fanOn: 96,
@@ -55,6 +62,13 @@ export const equipmentLimits = {
   variation: [0, 15],
   needleMs: [0.05, 1],
   railDrop: [0, 30],
+  railVolume: [12, 80],
+  railPump: [25, 700],
+  pilotPct: [4, 30],
+  catAge: [0, 100],
+  compressorSize: [65, 145],
+  blowerRatio: [1, 4],
+  beltLoss: [2, 35],
   baffles: [0, 100],
   benchG: [-1.5, 1.5],
   fanOn: [75, 115],
@@ -146,19 +160,34 @@ export function equipmentState(run) {
       ? steadyStage(p, flow, command, available)
       : stage(p, flow, command, available, speed)
     : null;
-  const boost =
-    compressor?.boost ??
-    (rpm <= 0
-      ? 0
-      : turbo
-        ? run.steady
-          ? target
-          : run.spool
-        : belt
-          ? clamp(p.boostTarget + map("boostMap"), 0, 140) *
-            load *
-            clamp(rpm / 2600, 0, 1)
-          : 0);
+  // Positive displacement blower. Belt speed and displacement bound
+  // delivery. A bypass limits manifold pressure to the commanded boost.
+  const pulleyRPM = rpm * p.blowerRatio;
+  const blower = belt && dynamic(p) && rpm > 0;
+  const displacementRatio = 0.43 * (p.compressorSize / 100) ** 3;
+  const volumeRatio =
+    2 *
+    displacementRatio *
+    p.blowerRatio *
+    Math.min(1, pulleyRPM / 2200) *
+    0.94;
+  const head = ambient * Math.max(0, volumeRatio - 1);
+  const demandKPa = clamp(p.boostTarget + map("boostMap"), 0, 140) * load;
+  const bypass = blower && head > 0 ? Math.max(0, 1 - demandKPa / head) : 0;
+  const boost = blower
+    ? Math.min(demandKPa, head)
+    : (compressor?.boost ??
+      (rpm <= 0
+        ? 0
+        : turbo
+          ? run.steady
+            ? target
+            : run.spool
+          : belt
+            ? clamp(p.boostTarget + map("boostMap"), 0, 140) *
+              load *
+              clamp(rpm / 2600, 0, 1)
+            : 0));
   const rise =
     compressor?.rise ?? (temp * ((1 + boost / ambient) ** (2 / 7) - 1)) / 0.72;
   const chargeTemp = p.intakeTemp + rise * (1 - p.intercooler / 100);
@@ -215,7 +244,9 @@ export function equipmentState(run) {
   const rotorRPM = turbo
     ? (Math.sqrt((1005 * rise) / 0.6) * 30) / (Math.PI * 0.037)
     : belt
-      ? rpm * 2.1
+      ? blower
+        ? pulleyRPM
+        : rpm * 2.1
       : 0;
   return {
     request,
@@ -243,7 +274,10 @@ export function equipmentState(run) {
     coolantLoss,
     soc: run.soc,
     lostCoolant: run.lostCoolant,
-    compressorWork: belt ? (1005 * rise) / 0.93 : 0,
+    bypass,
+    compressorWork: belt
+      ? (1005 * rise) / (blower ? 1 - p.beltLoss / 100 : 0.93)
+      : 0,
   };
 }
 export function diagnostics(s) {
@@ -279,7 +313,10 @@ export function diagnostics(s) {
   if (s.oil.cavitation > 0.05) add("SIM11", "Oil pump suction limit");
   if (s.cooling.cavitation > 0.05) add("SIM12", "Coolant cavitation");
   if (p.period === 720 && (s.condition.chain > 0.7 || p.chainFault >= 70))
-    add("SIM24", s.condition.chain >= 1 ? "Timing drive broken" : "Timing drive fatigue");
+    add(
+      "SIM24",
+      s.condition.chain >= 1 ? "Timing drive broken" : "Timing drive fatigue",
+    );
   if (p.period === 720 && p.timingSlip) add("SIM13", "Timing drive slipped");
   if (p.period === 720 && (p.valveLeak || s.condition.valve > 0))
     add("SIM14", "Valve damage");

@@ -59,10 +59,12 @@ export function stage(p, flow, command, turbine, speed) {
   const temp = p.intakeTemp + 273.15;
   const ambient = p.ambientPressure;
   const capacity =
-    0.065 * ((Math.PI / 4) * p.bore ** 2 * p.stroke * p.count * 1e-6);
+    0.065 *
+    ((p.compressorSize ?? 100) / 100) ** 2 *
+    ((Math.PI / 4) * p.bore ** 2 * p.stroke * p.count * 1e-6);
   const corrected = (flow * Math.sqrt(temp / 288.15) * 101.325) / ambient;
   const map = compressor(
-    speed / Math.sqrt(temp / 288.15),
+    (speed * ((p.compressorSize ?? 100) / 100)) / Math.sqrt(temp / 288.15),
     corrected / capacity,
   );
   const drop = Math.min(

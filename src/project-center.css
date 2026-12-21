@@ -74,6 +74,7 @@
   color: #8ee2d0;
 }
 #project-center nav {
+  flex-wrap: wrap;
   border-bottom: 1px solid var(--line);
   padding: 10px 22px;
   gap: 5px;
@@ -246,6 +247,27 @@
     display: grid;
     grid-template-columns: repeat(2, 1fr);
   }
+  #project-center #pc-opt .pc-cards {
+    grid-template-columns: repeat(3, 1fr);
+    align-items: stretch;
+  }
+  #project-center #pc-opt .pc-cards div {
+    padding: 8px 5px;
+  }
+  #project-center #pc-opt :is(button, select, input) {
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+  #project-center #pc-opt .pc-actions {
+    gap: 5px;
+  }
+  #project-center #pc-opt :is(th, td) {
+    padding: 8px 3px;
+    font-size: 12px;
+  }
+  #project-center #pc-opt td:last-child {
+    white-space: normal;
+  }
   #project-center .pc-cards div {
     padding: 10px;
   }
@@ -253,6 +275,8 @@
     font-size: 14px;
   }
   #project-center nav button {
+    flex: 1 0 auto;
+    font-size: 12px;
     padding-inline: 6px;
   }
   #offline-state {

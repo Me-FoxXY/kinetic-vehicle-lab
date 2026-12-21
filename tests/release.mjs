@@ -52,6 +52,8 @@ try {
   await click("#settings-close");
   await click("#data-toggle");
   await waitText("#telemetry", "Needle lift");
+  await waitText("#telemetry", "Catalyst temperature");
+  await waitText("#telemetry", "Tailpipe CO");
   await waitText("#telemetry", "Wall heat flux");
   await waitText("#telemetry", "Fan / air speed");
   await click("#data-close");
@@ -76,6 +78,10 @@ try {
   await click("#panel-controls summary");
   await select("#option-propulsion", "Electric");
   await get("#option-abs").check();
+  await click("#power-state summary");
+  await waitText("#power-values", "Cell range");
+  await waitText("#power-values", "Back EMF");
+  await click("#power-state summary");
   await click("#brake-bay summary");
   for (const [part, action, message] of [
     ["Wheel", "Remove", "Wheel removed"],
@@ -220,6 +226,22 @@ try {
   await select("#loom", { label: "Healthy" });
   await waitText("#pc-frames", "41 0C");
   await click("#clear-dtc");
+  await click('[data-project="3"]');
+  await click("#run-study");
+  await get("#draft-study:enabled").waitFor();
+  const study = JSON.parse(await csv("#save-study"));
+  assert.equal(study.rows.length, 9);
+  assert.ok(study.best.score >= study.baseline.score);
+  await click("#draft-study");
+  assert.equal(
+    JSON.parse(await csv("#export-design")).engine.spark,
+    study.best.patch.spark,
+  );
+  await click('[data-project="3"]');
+  await select("#study-goal", "2");
+  await click("#run-study");
+  await click("#cancel-study");
+  await waitText("#project-status", "Cancelled");
   await click('[data-project="2"]');
   for (const [id, count] of [
     ["4", 14],
@@ -241,10 +263,24 @@ try {
   await click("button[data-lab=vehicle]");
   await select("#course-select", "Wind tunnel");
   await click("#road-setup");
+  await click("#load-state summary");
+  await waitText("#load-values", "Midspan flex");
   await click("#dynamic-state summary");
   await waitText("#model-values", "Downforce");
   assert.equal(await get("#option-dynamics").inputValue(), "Advanced");
   await click("#close-road");
+  await click("#projects");
+  await select("#design-type", { label: "Motorcycle" });
+  await click("#apply-design");
+  await page.waitForFunction(
+    () => document.querySelector("#family").value === "I4",
+  );
+  await click("button[data-lab=vehicle]");
+  await click("#road-setup");
+  if (!(await get("#load-state").evaluate((e) => e.open)))
+    await click("#load-state summary");
+  await waitText("#load-values", "Rider shift");
+  assert.ok(await get("#road-riderShift").isEnabled());
   await page.context().setOffline(true);
   await page.reload();
   await get(".labs button:enabled").first().waitFor();
