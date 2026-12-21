@@ -220,6 +220,22 @@ try {
   await select("#loom", { label: "Healthy" });
   await waitText("#pc-frames", "41 0C");
   await click("#clear-dtc");
+  await click('[data-project="3"]');
+  await click("#run-study");
+  await get("#draft-study:enabled").waitFor();
+  const study = JSON.parse(await csv("#save-study"));
+  assert.equal(study.rows.length, 9);
+  assert.ok(study.best.score >= study.baseline.score);
+  await click("#draft-study");
+  assert.equal(
+    JSON.parse(await csv("#export-design")).engine.spark,
+    study.best.patch.spark,
+  );
+  await click('[data-project="3"]');
+  await select("#study-goal", "2");
+  await click("#run-study");
+  await click("#cancel-study");
+  await waitText("#project-status", "Cancelled");
   await click('[data-project="2"]');
   for (const [id, count] of [
     ["4", 14],
@@ -241,6 +257,8 @@ try {
   await click("button[data-lab=vehicle]");
   await select("#course-select", "Wind tunnel");
   await click("#road-setup");
+  await click("#load-state summary");
+  await waitText("#load-values", "Midspan flex");
   await click("#dynamic-state summary");
   await waitText("#model-values", "Downforce");
   assert.equal(await get("#option-dynamics").inputValue(), "Advanced");
