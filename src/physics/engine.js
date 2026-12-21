@@ -441,11 +441,14 @@ export function solveCycle(
     hot = T,
     cold = T,
     transfer = 0;
+  const detailedBurn = dynamic(p);
+  const gasSpeed = (2 * p.stroke * 0.001 * rpm) / 60;
   const activeAt = (angle) =>
     fuel > 0 && combustion.shots.some((s) => angle >= s.start && angle < s.end);
   for (let angle = 0; angle <= period; angle += step) {
     const k = kinematics(angle, rpm, g),
       dV = k.volume - previousV;
+    let heatFlux = 0;
     if (angle <= ivc) {
       outflow = intake[angle / step];
       T = outflow.temperature;
@@ -457,9 +460,18 @@ export function solveCycle(
         (progressAt(combustion, angle) - progressAt(combustion, angle - step));
       const surface =
         2 * g.area + ((Math.PI * p.bore) / 1000) * (k.x + g.clearance / g.area);
-      const h = p.fidelity === "engineering" ? 180 + 0.055 * rpm : 0;
-      const loss =
-        (h * surface * (T - thermal.wall) * ((step * Math.PI) / 180)) / omega;
+      // Hohenberg-type coefficient in SI with pressure in bar.
+      const h = detailedBurn
+        ? 130 *
+          k.volume ** -0.06 *
+          (previousP / 1e5) ** 0.8 *
+          T ** -0.4 *
+          (gasSpeed + 1.4) ** 0.8
+        : variableHeat
+          ? 180 + 0.055 * rpm
+          : 0;
+      heatFlux = h * (T - thermal.wall);
+      const loss = (heatFlux * surface * ((step * Math.PI) / 180)) / omega;
       const previousU = chargeMass * (internalEnergy(T) + 0.1 * variance);
       const escaped =
         variableHeat || p.gasketLeak || p.valveLeak
@@ -563,7 +575,9 @@ export function solveCycle(
         (p.octane / 95) ** 3.4 *
         (Math.max(pressure / 1e5, 1) / 30) ** -1.7 *
         Math.exp(3800 * (1 / endT - 1 / 850));
-      knockIntegral += ports.dt / delay;
+      // Only the remaining unburned volume contributes to end-gas exposure.
+      const endFraction = detailedBurn ? 1 - progressAt(combustion, angle) : 1;
+      knockIntegral += (ports.dt * endFraction) / delay;
       if (knockIntegral >= 1 && combustion.knockAngle == null)
         applyKnock(combustion, angle, rpm);
     }
@@ -578,6 +592,7 @@ export function solveCycle(
     const heatReleasePerDegree =
       heat * rateAt(combustion, angle) * (chargeMass / trappedCharge);
     samples.push({
+      heatFlux,
       angle,
       hot,
       core,
@@ -633,8 +648,16 @@ export function solveCycle(
     );
   const meanPistonSpeed = g.rotary ? 0 : (2 * (p.stroke / 1000) * rpm) / 60;
   const oilFactor = clamp(1 + (363 - thermal.oil) * 0.008, 0.7, 1.8);
+  const peakPressure = Math.max(...samples.map((s) => s.pressure));
+  // Chen–Flynn approximation for reciprocating transient builds, in Pa.
   const fmep =
-    (35000 + 7000 * meanPistonSpeed + 900 * meanPistonSpeed ** 2) * oilFactor;
+    oilFactor *
+    (detailedBurn && !g.rotary
+      ? 40000 +
+        0.005 * peakPressure +
+        9000 * meanPistonSpeed +
+        90 * meanPistonSpeed ** 2
+      : 35000 + 7000 * meanPistonSpeed + 900 * meanPistonSpeed ** 2);
   const pumpWattsPerCylinder = lubrication.pumpPower / p.count;
   const frictionTorque =
       (fmep *
@@ -734,7 +757,8 @@ export function solveCycle(
       imep: work / g.swept,
       bmep: (torque * shaftRadians) / g.swept,
       peakHeatRelease: Math.max(...samples.map((s) => s.heatReleaseRate)),
-      peakPressure: Math.max(...samples.map((s) => s.pressure)),
+      peakPressure,
+      fmep,
       peakTemperature: Math.max(...samples.map((s) => s.temperature)),
       meanPistonSpeed,
       work,
@@ -824,6 +848,10 @@ export function sampleCycle(cycle, angle, rpm = cycle.p.rpm) {
     exhaustMassFlow: lerp("exhaustMassFlow"),
     intakeLift: actualLift(angle, cycle.timing, true),
     exhaustLift: actualLift(angle, cycle.timing, false),
+    heatFlux: lerp("heatFlux"),
+    kernelFailed: combustion.kernelFailed,
+    kernelThresholdmJ: combustion.kernelThresholdmJ,
+    travelCorrection: combustion.travel,
     knockIntegral: lerp("knockIntegral"),
     ivc,
     evo,
