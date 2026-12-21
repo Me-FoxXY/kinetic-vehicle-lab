@@ -48,6 +48,11 @@ export const equipment = {
   advanceLow: 0,
   advanceMid: 0,
   advanceHigh: 0,
+  slowFuel: 0,
+  humidity: 0,
+  wireOhms: 0,
+  fuseRating: 250,
+  relayOpen: 0,
   electrical: 0,
   alternator: 100,
   gasket: 0,
@@ -101,6 +106,11 @@ export const equipmentLimits = {
   advanceLow: [-12, 12],
   advanceMid: [-12, 12],
   advanceHigh: [-12, 12],
+  slowFuel: [0, 70],
+  humidity: [0, 100],
+  wireOhms: [0, 150],
+  fuseRating: [10, 250],
+  relayOpen: [0, 1],
   electrical: [0, 2500],
   alternator: [0, 100],
   gasket: [0, 100],
@@ -227,7 +237,13 @@ export function equipmentState(run) {
     (p.lift * (p.ecu ? 0.72 + 0.28 * Math.max(load, fraction) : 1)) / 100;
   const capacity =
     (1900 * clamp((rpm - 400) / 1250, 0, 1) * p.alternator) / 100;
-  const demand = p.electrical + (run.starter ? 1800 : 0);
+  // Accessory circuit is a 12 V rated resistive load. Starter has a separate feed.
+  const wire = p.wireOhms / 1000;
+  const amps =
+    p.electrical && !run.fuseOpen && !p.relayOpen
+      ? 12 / (144 / p.electrical + wire)
+      : 0;
+  const demand = 12 * amps + (run.starter ? 1800 : 0);
   const generation = Math.min(
     capacity,
     demand + Math.max(0, 0.9 - run.soc) * 1600,
@@ -270,6 +286,9 @@ export function equipmentState(run) {
     lift,
     voltage,
     generation,
+    branchA: amps,
+    wireW: amps * amps * wire,
+    loadV: amps ? 12 - amps * wire : 0,
     batteryWatts,
     coolantLoss,
     soc: run.soc,
@@ -285,6 +304,8 @@ export function diagnostics(s) {
     p = s.config,
     a = s.systems;
   const add = (code, label) => codes.push({ code, label });
+  if (a.fuseOpen) add("SIM91", "Accessory fuse open");
+  if (p.relayOpen) add("SIM92", "Accessory relay open");
   for (const c of s.assembly.cylinders)
     if (c.misfire)
       add(

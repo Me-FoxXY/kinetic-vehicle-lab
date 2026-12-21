@@ -2,6 +2,8 @@
 
 [Project](../README.md) / [Documentation](README.md)
 
+The [energy fit](phase100.md#91-high-load-calibration) separates fuel delivery, estimated losses and apparent efficiency. The [comparison tool](phase100.md#94-inspection-and-comparison) overlays a reference cycle.
+
 Run a [multi-speed engine or brake study](phase90.md#90-parameter-search) from **Projects → Optimize**. The existing single-point tune remains in Analysis.
 
 The [EPA comparisons](phase80.md#79-reference-comparisons) add dynamometer and road-load examples with downloadable errors.

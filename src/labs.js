@@ -135,6 +135,8 @@ const groups = [
     "Tyre & differential setup",
     [
       ["pressure", "Cold gauge pressure", 150, 320, 5, "kPa"],
+      ["altitude", "Site elevation", 0, 2800, 50, "m"],
+      ["roadHumidity", "Relative humidity", 0, 100, 5, "%"],
       ["air", "Ambient temperature", -15, 45, 1, "°C"],
       ["diffRamp", "Torque-sensitive locking", 0, 70, 1, "%"],
       ["loadSensitivity", "Tyre load sensitivity", 0, 25, 1, "%"],
@@ -1140,6 +1142,8 @@ export function setupLabs(
         row("Lateral", f(s.ay, 2), "m/s²") +
         row("0–100 km/h", s.zero100 ? f(s.zero100, 2) : "—", "s") +
         row("Brake distance", f(s.brakeDistance), "m") +
+        row("Air density", f(s.atmosphere.density, 3), "kg/m³") +
+        row("Site pressure", f(s.atmosphere.pressure, 1), "kPa") +
         row("Grade", f(s.courseState.grade), "%") +
         row(
           "Front / rear",
@@ -1255,6 +1259,10 @@ export function setupLabs(
       initialized = false;
       car = null;
       trail = [];
+    },
+    lessonHold: (on) => {
+      if (on) releaseInputs();
+      post("lessonHold", on);
     },
     isRoad: road,
     roadFrame(s) {

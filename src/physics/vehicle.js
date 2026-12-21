@@ -1,3 +1,4 @@
+import { environment } from "./environment.js";
 import { railLoads } from "./structure.js";
 import {
   dynamicsDefaults,
@@ -63,6 +64,8 @@ export const defaultsRoad = {
   ...rideDefaults,
   ...gearboxDefaults,
   ...electricDefaults,
+  altitude: 0,
+  roadHumidity: 0,
   testSpeed: 80,
   course: "Bench",
   view: "Body",
@@ -148,7 +151,12 @@ export class Vehicle {
     this.locked = false;
     this.carriers = [0, 0];
     this.serviceNote = "Stop the vehicle and remove a wheel to begin.";
+    this.seaLevel = seed.config?.ambientPressure ?? 101.325;
+    this.atmosphere = environment(p, this.seaLevel);
     this.engine = copyEngine(seed, {
+      ambientPressure: this.atmosphere.pressure,
+      humidity: p.roadHumidity,
+      ambientTemp: p.air,
       mode: "free",
       rpm: seed.config?.idleTarget ?? 850,
       throttle: this.enginePedal(),
@@ -270,6 +278,14 @@ export class Vehicle {
     )
       this.hydraulic = newDrive();
     Object.assign(this.p, changes);
+    if (["altitude", "roadHumidity", "air"].some((k) => k in changes)) {
+      this.atmosphere = environment(this.p, this.seaLevel);
+      this.engine.configure({
+        ambientPressure: this.atmosphere.pressure,
+        humidity: this.p.roadHumidity,
+        ambientTemp: this.p.air,
+      });
+    }
     if (changes.dynamics === "Standard") {
       this.rack = null;
       this.airflow = null;
@@ -441,8 +457,7 @@ export class Vehicle {
       angles.fill((this.steering - nudge) * rad);
     }
     const speed = Math.hypot(this.u, this.v);
-    const q =
-      0.5 * 1.225 * (293.15 / (p.air + 273.15)) * speed * speed * p.area;
+    const q = 0.5 * this.atmosphere.density * speed * speed * p.area;
     this.drag = q * p.drag;
     this.downforce = q * p.downforce;
     this.airflow = advanced ? aero(this) : null;

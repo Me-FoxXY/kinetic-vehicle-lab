@@ -4,7 +4,7 @@ import { engineAudio } from "./engine-sound.js";
 const $ = (id) => document.getElementById(id);
 const f = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d) : "—");
 const line = (k, v) => `<div><span>${k}</span><b>${v}</b></div>`;
-export function drawPV(canvas, samples, c) {
+export function drawPV(canvas, samples, c, reference = []) {
   canvas.setAttribute(
     "aria-label",
     "Cylinder pressure in bar versus volume in cubic centimetres",
@@ -22,10 +22,9 @@ export function drawPV(canvas, samples, c) {
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.clearRect(0, 0, w, h);
   if (!samples.length) return;
-  const high =
-    Math.ceil(Math.max(...samples.map((x) => x.pressure)) / 1e6) * 10;
-  const volume =
-    Math.ceil(Math.max(...samples.map((x) => x.volume)) * 1e4) * 100;
+  const all = reference.length ? samples.concat(reference) : samples;
+  const high = Math.ceil(Math.max(...all.map((x) => x.pressure)) / 1e6) * 10;
+  const volume = Math.ceil(Math.max(...all.map((x) => x.volume)) * 1e4) * 100;
   const x = (v) => 40 + (v * 1e6 * (w - 54)) / volume,
     y = (p) => h - 27 - ((p / 1e5) * (h - 45)) / high;
   ctx.fillStyle = "#a5b4ba";
@@ -44,6 +43,17 @@ export function drawPV(canvas, samples, c) {
     ctx.fillText(f((volume * i) / 4, 0), xx - 10, h - 10);
   }
   ctx.fillText("Pressure (bar) · Volume (cm³)", 44, 11);
+  if (reference.length) {
+    ctx.save();
+    ctx.beginPath();
+    reference.forEach((r, i) =>
+      ctx[i ? "lineTo" : "moveTo"](x(r.volume), y(r.pressure)),
+    );
+    ctx.strokeStyle = "#6be2cd";
+    ctx.setLineDash([4, 4]);
+    ctx.stroke();
+    ctx.restore();
+  }
   ctx.lineWidth = 2;
   samples.forEach((a, i) => {
     if (!i) return;
@@ -366,8 +376,9 @@ export function monitorPanel(labs, send, engineFrame, loadEngine) {
     buttons();
     audio(road ? frame.engine : frame, playing, road ? frame : null);
   }
+  let heldAt;
   function tick() {
-    if (!playing) return;
+    if (!playing || heldAt !== undefined) return;
     const elapsed = performance.now() - clock;
     let i = +$("seek-record").value;
     while (frames[i + 1]?.at <= elapsed) i++;
@@ -445,7 +456,22 @@ export function monitorPanel(labs, send, engineFrame, loadEngine) {
   buttons();
   return {
     reset,
+    lessonHold(on) {
+      if (on) {
+        heldAt = performance.now();
+        audio(null, false);
+        return;
+      }
+      const delay = performance.now() - heldAt;
+      heldAt = undefined;
+      if (recording) start += delay;
+      if (playing) {
+        clock += delay;
+        requestAnimationFrame(tick);
+      }
+    },
     feed(s, isRoad) {
+      if (heldAt !== undefined) return true;
       if (review) return true;
       latest = s;
       road = isRoad;

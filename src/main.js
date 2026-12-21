@@ -85,6 +85,11 @@ const settings = [
   ["wastegate", "Wastegate bypass", 0, 100, 5, "%"],
   ["intercooler", "Intercooler effectiveness", 0, 100, 5, "%"],
   ["lift", "Valve lift scale", 45, 130, 1, "%"],
+  ["humidity", "Relative humidity", 0, 100, 5, "%"],
+  ["slowFuel", "Slow evaporating fraction", 0, 70, 5, "%"],
+  ["wireOhms", "Harness resistance", 0, 150, 5, "mΩ"],
+  ["fuseRating", "Accessory fuse", 10, 250, 5, "A"],
+  ["relayOpen", "Open relay fault", 0, 1, 1, ""],
   ["electrical", "Electrical demand", 0, 2500, 50, "W"],
   ["alternator", "Alternator capacity", 0, 100, 5, "%"],
   ["coolantLeak", "Coolant leak", 0, 4, 0.1, "L/min"],
@@ -157,11 +162,11 @@ const settingGroups = [
   ],
   [
     "Fuel & ignition",
-    "afr octane wallWetting spark sparkEnergy sparkDuration injectorFlow fuelPressure injectionStart burnDuration fuelLhv",
+    "afr octane slowFuel wallWetting spark sparkEnergy sparkDuration injectorFlow fuelPressure injectionStart burnDuration fuelLhv",
   ],
   [
     "Air & cylinder",
-    "intakeAdvance exhaustAdvance intakeTemp ambientPressure backpressure residual compression ringWear",
+    "intakeAdvance exhaustAdvance intakeTemp ambientPressure humidity backpressure residual compression ringWear",
   ],
   [
     "Lubrication & leak fault",
@@ -180,7 +185,7 @@ const settingGroups = [
   ["Boost & valve lift", "boostTarget wastegate intercooler lift"],
   ["Exhaust catalyst", "catAge"],
   ["ECU maps", "fuelLow fuelMid fuelHigh advanceLow advanceMid advanceHigh"],
-  ["Electrical system", "electrical alternator"],
+  ["Electrical system", "electrical alternator wireOhms fuseRating relayOpen"],
   [
     "Fault injection",
     "chainFault timingSlip valveLeak gasket bearingFault pistonFault radiatorFault coolantLeak",
@@ -225,7 +230,8 @@ document.querySelector("#app").innerHTML = `
  <button class="full-button" id="tighten">Tighten bolt</button></div>
  <button id="strip-engine" class="full-button">Strip engine</button>
  <p class="hint">Training values only. Precision builds require individual reassembly.</p></details>
- <div id="service-note" role="status"></div><div id="removed-list"></div>
+ <div id="service-note" role="status"></div>
+ <details class="settings-group" id="history-service"><summary>Service history</summary><ol id="work-log"></ol><button id="log-save" class="full-button">Export service log</button></details><div id="removed-list"></div>
  <div id="replacement" hidden><label class="field-label" for="condition">Replacement</label><select id="condition"><option value="new">Standard · new</option><option value="worn">Worn · fault test</option></select>
  <label class="field-label" id="fit-label">Piston size <select id="offset"><option value="0">Nominal</option><option value="50">+50 µm</option><option value="200">+200 µm</option></select></label>
  <label class="field-label" id="wheel-label">Flywheel inertia<select id="wheel-inertia"><option value=".3">0.30 kg·m²</option><option value=".7">0.70 kg·m²</option></select></label>
@@ -269,8 +275,8 @@ document.querySelector("#app").innerHTML = `
  <label class="fuel-switch"><input id="ecu" type="checkbox"> ECU maps & variable valve lift</label><details class="settings-group" id="maps"><summary>ECU calibration</summary></details><p class="hint">Changing family resets the engine and road test. Open Monitor for sensors, faults and recordings.</p><div class="run-controls"><button id="cold">Cold soak</button><button id="starter">Start</button><button id="shutdown">Stop</button></div>
 <p class="hint" id="run-state"></p>
 <details class="settings-group"><summary>Oil starvation demonstration</summary><p class="hint">Start a fresh V12 at 3,000 RPM with 1.8 L of oil and a 4 mm² leak. Monitor records the sequence up to failure. This resets the current engine and road test.</p><button id="oil-demo" class="full-button">Reset & run oil loss at 1×</button></details><p class="hint">Cold soak resets fluids and wear at ambient temperature. Starting from governed mode releases the load and closes the throttle for idle at 1×. Free running keeps your throttle and load settings.</p>
-<label class="field-label" for="mode">Operating mode</label><select id="mode"><option value="governed">Governed RPM · dynamometer</option><option value="free">Free running · load + inertia</option></select><label class="fuel-switch"><input id="fuel-enabled" type="checkbox" checked> Fuel injection enabled</label><p class="hint" id="mode-hint">The dynamometer holds the requested speed.</p>${groupedSettings}<label class="field-label" for="fidelity">Calculation model</label><select id="fidelity"><option value="engineering">Two-zone + heat transfer · 0.5°</option><option value="educational">Adiabatic educational model · 2°</option></select><p class="hint">Geometry changes rebuild the assembly. Load applies to the whole engine.</p><button id="refill-oil" class="full-button">Refill oil to selected charge</button><p class="hint">Leakage drains the sump in simulation time. Refilling adds oil; it does not erase leaked oil. Geometry and flow paths are schematic.</p><button id="reset" class="full-button">Reset simulation & settings</button></section>
-<section class="glass data-panel" id="data-panel" hidden aria-label="Engineering data"><div class="drawer-heading"><div><h2>Inside the cycle</h2><p id="chart-subtitle">Cylinder 1 · 720° crank rotation</p></div><button id="data-close" aria-label="Close engineering data">✕</button></div><label class="field-label" for="chart-mode">Cycle trace</label><select id="chart-mode"><option value="pv">Pressure–volume loop</option><option value="pressure">Cylinder pressure · bar</option><option value="temperature">Gas temperature · K</option><option value="core">Burned core · K</option><option value="shell">Near-wall layer · K</option><option value="dropMicrons">Airborne droplet · µm</option><option value="airborneFuel">Airborne liquid fuel · mg</option><option value="intakeLift">Intake lift · mm</option><option value="exhaustLift">Exhaust lift · mm</option><option value="hot">Burned zone · K</option><option value="cold">Unburned zone · K</option><option value="intakeWave">Intake wave · kPa</option><option value="exhaustWave">Exhaust wave · kPa</option><option value="heatReleasePerDegree">Heat release · J/°</option><option value="burned">Burn progress · %</option></select><div class="chart-wrapper"><canvas id="chart" role="img" aria-label="Calculated cylinder pressure over the cycle"></canvas></div><p class="hint" id="pv-work" hidden></p><div class="strokes">${["Intake", "Compression", "Power", "Exhaust"].map((s, i) => `<button data-angle="${i * 180 + 90}">${s}</button>`).join("")}</div><div class="process-inspector"><strong id="process-stage">Waiting for cycle</strong><div id="process-state"></div><div class="event-controls"><button data-event="injection">Injection</button><button data-event="spark">Spark</button><button data-event="burn">Burn</button><button data-event="exhaust">Exhaust</button></div><button id="focus-cylinder" class="full-button">Focus selected cylinder</button></div><div class="metric-filter"><select id="metric-group" aria-label="Engineering data category"><option value="all">All readings</option><option value="burn">Combustion</option><option value="loads">Mechanics</option><option value="fluids">Fluids</option></select><input id="metric-query" aria-label="Filter engineering data" placeholder="Find a reading" type="search"></div><p id="no-metrics" hidden>No matching readings</p><dl id="telemetry"></dl><h3 class="energy-title">Whole-engine energy rate</h3><dl id="energy-budget"></dl><button id="export" class="full-button">Export cylinder cycle CSV</button><p class="hint">Pressure and motion describe the selected cylinder. Torque, power and fuel rate describe the complete engine.</p></section>
+<label class="field-label" for="mode">Operating mode</label><select id="mode"><option value="governed">Governed RPM · dynamometer</option><option value="free">Free running · load + inertia</option></select><label class="fuel-switch"><input id="fuel-enabled" type="checkbox" checked> Fuel injection enabled</label><p class="hint" id="mode-hint">The dynamometer holds the requested speed.</p>${groupedSettings}<label class="field-label" for="fidelity">Calculation model</label><select id="fidelity"><option value="engineering">Two-zone + heat transfer · 0.5°</option><option value="educational">Adiabatic educational model · 2°</option></select><p class="hint">Geometry changes rebuild the assembly. Load applies to the whole engine.</p><button id="fuse-repair" hidden class="full-button">Replace fuse · stop engine first</button><button id="refill-oil" class="full-button">Refill oil to selected charge</button><p class="hint">Leakage drains the sump in simulation time. Refilling adds oil; it does not erase leaked oil. Geometry and flow paths are schematic.</p><button id="reset" class="full-button">Reset simulation & settings</button></section>
+<section class="glass data-panel" id="data-panel" hidden aria-label="Engineering data"><div class="drawer-heading"><div><h2>Inside the cycle</h2><p id="chart-subtitle">Cylinder 1 · 720° crank rotation</p></div><button id="data-close" aria-label="Close engineering data">✕</button></div><label class="field-label" for="chart-mode">Cycle trace</label><select id="chart-mode"><option value="pv">Pressure–volume loop</option><option value="pressure">Cylinder pressure · bar</option><option value="temperature">Gas temperature · K</option><option value="core">Burned core · K</option><option value="shell">Near-wall layer · K</option><option value="dropMicrons">Airborne droplet · µm</option><option value="airborneFuel">Airborne liquid fuel · mg</option><option value="intakeLift">Intake lift · mm</option><option value="exhaustLift">Exhaust lift · mm</option><option value="hot">Burned zone · K</option><option value="cold">Unburned zone · K</option><option value="intakeWave">Intake wave · kPa</option><option value="exhaustWave">Exhaust wave · kPa</option><option value="heatReleasePerDegree">Heat release · J/°</option><option value="burned">Burn progress · %</option></select><div class="chart-wrapper"><canvas id="chart" role="img" aria-label="Calculated cylinder pressure over the cycle"></canvas></div><button class="full-button" id="pin-cycle">Pin cycle for comparison</button><p class="hint" id="cycle-delta"></p><p class="hint" id="pv-work" hidden></p><div class="strokes">${["Intake", "Compression", "Power", "Exhaust"].map((s, i) => `<button data-angle="${i * 180 + 90}">${s}</button>`).join("")}</div><div class="process-inspector"><strong id="process-stage">Waiting for cycle</strong><div id="process-state"></div><div class="event-controls"><button data-event="injection">Injection</button><button data-event="spark">Spark</button><button data-event="burn">Burn</button><button data-event="exhaust">Exhaust</button></div><button id="focus-cylinder" class="full-button">Focus selected cylinder</button></div><div class="metric-filter"><select id="metric-group" aria-label="Engineering data category"><option value="all">All readings</option><option value="burn">Combustion</option><option value="loads">Mechanics</option><option value="fluids">Fluids</option></select><input id="metric-query" aria-label="Filter engineering data" placeholder="Find a reading" type="search"></div><p id="no-metrics" hidden>No matching readings</p><dl id="telemetry"></dl><h3 class="energy-title">Whole-engine energy rate</h3><dl id="energy-budget"></dl><button id="export" class="full-button">Export cylinder cycle CSV</button><p class="hint">Pressure and motion describe the selected cylinder. Torque, power and fuel rate describe the complete engine.</p></section>
 <div class="scene-caption"><span class="overline">INTERACTIVE ENGINE STUDY</span><h1>Precision in motion.</h1><p id="view-description">A complete assembly. Every cycle calculated.</p></div>
 <section class="control-dock glass" aria-label="Simulation controls"><div class="systems"><span>SYSTEMS</span>${[
   ["all", "All"],
@@ -760,6 +766,7 @@ worker.onmessage = ({ data }) => {
         `Loop work ${fmt(work, 2)} J · IMEP ${fmt(work / swept / 1e5, 2)} bar`;
     }
   } else {
+    requestAnimationFrame(() => send("presented"));
     if (labs.engine() && monitor.feed(data.state, false)) return;
     const oldConfig = state?.config;
     state = data.state;
@@ -826,6 +833,13 @@ worker.onerror = (event) => {
   $("status").textContent = `Physics worker error: ${event.message}`;
 };
 function updateUI() {
+  if (state) {
+    $("fuse-repair").hidden = !state.systems.fuseOpen;
+    $("fuse-repair").disabled = !state.stopped;
+    $("fuse-repair").textContent = state.stopped
+      ? "Replace accessory fuse"
+      : "Fuse open · stop to replace";
+  }
   const s = state,
     c = s.assembly.cylinders[selectedCylinder - 1],
     m = s.assembly.metrics;
@@ -1167,6 +1181,16 @@ function updateUI() {
       "Boost / intake",
       fmt(s.systems.boost) + " kPa · " + fmt(s.systems.chargeTemp) + " °C",
     ],
+    ["Dry charge share", fmt(s.metrics.dryMass * 100, 2) + " %"],
+    [
+      "Accessory branch",
+      fmt(s.systems.branchA, 2) + " A · " + fmt(s.systems.loadV, 2) + " V",
+    ],
+    ["Harness heating", fmt(s.systems.wireW, 2) + " W"],
+    [
+      "Fuse thermal load",
+      s.systems.fuseOpen ? "Tripped" : fmt(s.systems.fuseHeat * 100, 1) + " %",
+    ],
     ["Supply", fmt(s.systems.voltage) + " V"],
     ["Volumetric efficiency", fmt(s.metrics.volumetricEfficiency * 100) + " %"],
     ["Droplet diameter estimate", fmt(s.metrics.dropletMicrons) + " µm"],
@@ -1225,6 +1249,12 @@ function updateUI() {
         ? "None"
         : fmt(s.metrics.knockAngle) + "° crank",
     ],
+    ...(s.harmonics ?? [])
+      .slice(0, 3)
+      .map(({ order, hz, amplitude }) => [
+        "Torque order " + fmt(order, 2),
+        fmt(hz) + " Hz · " + fmt(amplitude) + " N·m",
+      ]),
     ["Torque ripple RMS", fmt(s.ripple) + " N·m"],
     ["Engine roll", fmt((s.mountAngle * 180) / Math.PI, 4) + "°"],
     [
@@ -1437,17 +1467,43 @@ function updateUI() {
     );
 }
 
+let pinnedCycle;
+$("pin-cycle").onclick = () => {
+  if (pinnedCycle) pinnedCycle = null;
+  else if (samples.length && state)
+    pinnedCycle = {
+      samples,
+      period: state.config.period,
+      id: selectedCylinder,
+      model: state.config.model,
+      rpm: state.rpm,
+      angle: state.assembly.cylinders[selectedCylinder - 1].angle,
+    };
+  drawChart();
+};
 function drawChart() {
   if ($("data-panel").hidden) return;
   const period = state?.config.period ?? 720;
   const trace = $("chart-mode").value;
+  const reference = pinnedCycle?.period === period ? pinnedCycle : null;
+  $("pin-cycle").disabled = !pinnedCycle && !samples.length;
+  $("pin-cycle").textContent = pinnedCycle
+    ? "Clear pinned cycle"
+    : "Pin cycle for comparison";
+  $("cycle-delta").textContent =
+    pinnedCycle && !reference ? "Choose a matching cycle length." : "";
   $("pv-work").hidden = trace !== "pv" || !samples.length;
-  if (trace === "pv")
+  if (trace === "pv") {
+    if (reference)
+      $("cycle-delta").textContent =
+        `Dashed · ${reference.model} #${reference.id} · ${fmt(reference.rpm, 0)} rpm · Δ loop work ${fmt(integrateLoop(samples) - integrateLoop(reference.samples), 2)} J`;
     return drawPV(
       $("chart"),
       samples,
       state?.assembly.cylinders[selectedCylinder - 1],
+      reference?.samples,
     );
+  }
   const conversion = {
     intakeLift: [1000, "mm"],
     exhaustLift: [1000, "mm"],
@@ -1477,7 +1533,11 @@ function drawChart() {
           : trace === "burned"
             ? "%"
             : "J/°";
-  const peak = Math.max(1, ...samples.map((s) => Math.abs(s[trace] * factor)));
+  const peak = Math.max(
+    1,
+    ...(reference?.samples ?? []).map((s) => Math.abs(s[trace] * factor)),
+    ...samples.map((s) => Math.abs(s[trace] * factor)),
+  );
   const interval = 10 ** Math.floor(Math.log10(peak));
   $("chart").setAttribute(
     "aria-label",
@@ -1533,6 +1593,29 @@ function drawChart() {
     ctx.fillText(`${a}°`, l + (cw * a) / period, h - 9);
   }
   if (!samples.length) return;
+  if (reference) {
+    const { samples: curve, model, id, rpm, angle } = reference;
+    ctx.beginPath();
+    curve.forEach((s, i) =>
+      ctx[i ? "lineTo" : "moveTo"](
+        l + (cw * s.angle) / period,
+        ordinate(s[trace]),
+      ),
+    );
+    ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = "#6be2cd";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const now = state.assembly.cylinders[selectedCylinder - 1];
+    const position = ((curve.length - 1) * now.angle) / period;
+    const i = Math.floor(position),
+      lo = curve[i][trace],
+      hi = curve[Math.min(i + 1, curve.length - 1)][trace];
+    const delta = (now[trace] - lo - (hi - lo) * (position - i)) * factor;
+    $("cycle-delta").textContent =
+      `Dashed · ${model} #${id} · ${fmt(rpm, 0)} rpm · pinned at ${fmt(angle, 0)}° | Δ at ${fmt(now.angle, 0)}°  ${fmt(delta, 2)} ${unit}`;
+  }
   ctx.beginPath();
   samples.forEach((s, i) => {
     const x = l + (cw * s.angle) / period,
@@ -1666,6 +1749,23 @@ function updatePart(s, c) {
     (name === "Piston"
       ? " · Current clearance " + fmt(s.clearance * 1000, 0) + " µm"
       : "");
+  if ($("history-service").open) {
+    const logs = s.workshop.repairs ?? [];
+    const signature = JSON.stringify(logs);
+    if ($("work-log").dataset.value !== signature) {
+      $("work-log").dataset.value = signature;
+      $("work-log").replaceChildren(
+        ...logs
+          .slice()
+          .reverse()
+          .map((r) => {
+            const li = document.createElement("li");
+            li.textContent = fmt(r.time, 2) + " s · " + r.note;
+            return li;
+          }),
+      );
+    }
+  }
   const keys = s.workshop.removed.join();
   if ($("removed-list").dataset.keys !== keys) {
     $("removed-list").dataset.keys = keys;
@@ -1716,6 +1816,26 @@ $("remove").onclick = () => {
   scene?.inspect($("part").value, false);
   repair($("replacement").hidden ? "remove" : "install");
   refreshPart();
+};
+$("fuse-repair").onclick = () => repair("fuse");
+$("log-save").onclick = () => {
+  const url = URL.createObjectURL(
+    new Blob(
+      [
+        JSON.stringify(
+          { model: state.config.model, log: state.workshop.repairs },
+          null,
+          2,
+        ),
+      ],
+      { type: "application/json" },
+    ),
+  );
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "service-log.json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 function repair(op) {
   labs.invalidate();
@@ -1814,6 +1934,12 @@ const updateCycle = setupStudio((local) => {
 workspace();
 import { projectCenter } from "./project-center.js";
 projectCenter(labs, () => state, loadEngine, send);
+import { learn } from "./learn.js";
+learn((on) => {
+  send("lessonHold", on);
+  labs.lessonHold(on);
+  monitor.lessonHold(on);
+});
 if (import.meta.env.PROD && "serviceWorker" in navigator)
   navigator.serviceWorker
     .register("./sw.js")

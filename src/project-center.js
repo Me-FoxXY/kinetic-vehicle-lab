@@ -106,6 +106,7 @@ export function projectCenter(labs, state, load, send) {
  <p id="design-note"></p>
  <div class="pc-actions"><button id="apply-design" class="pc-primary">Apply to simulator</button><button id="save-design">Save copy</button><button id="export-design">Export JSON</button><label class="pc-file">Import JSON<input type="file" id="import-design" accept=".json"></label></div>
  <h3>Local designs</h3>
+ <div class="pc-actions"><button id="recover-design" disabled>Recover draft</button><small id="draft-state">Valid edits are kept in this tab.</small></div>
  <div class="pc-row"><select aria-label="Local designs" id="design-list"></select><button id="load-design">Open copy</button><button id="delete-design">Delete</button></div>
  </section>
  <section id="pc-bus" hidden>
@@ -117,7 +118,7 @@ export function projectCenter(labs, state, load, send) {
  <div class="pc-scroll"><table><thead><tr><th>Signal</th><th>Reading</th><th>Request</th><th>Reply</th></tr></thead><tbody id="pc-frames"></tbody></table></div>
  </section>
  <section id="pc-check" hidden>
- <div class="pc-row">${field("pc-reference", "Reference", ["Engine · GX200", "Vehicle · historical stops", "Engine · import CSV", "Vehicle · import CSV", "EPA · Toyota dynamometer", "EPA · Camry road load"])}<input aria-label="Measured CSV" id="measured-file" type="file" hidden accept=".csv"></div>
+ <div class="pc-row">${field("pc-reference", "Reference", ["Engine · GX200", "Vehicle · historical stops", "Engine · import CSV", "Vehicle · import CSV", "EPA · Toyota dynamometer", "EPA · Camry road load", "EPA · Fuel and efficiency fit"])}<input aria-label="Measured CSV" id="measured-file" type="file" hidden accept=".csv"></div>
  <p id="pc-format"></p>
  <div class="pc-actions"><button id="run-fit" class="pc-primary">Run validation</button><button id="save-report" disabled>Export report</button></div><div id="evidence-output"></div>
  </section>
@@ -134,7 +135,46 @@ export function projectCenter(labs, state, load, send) {
   );
   const dialog = $("project-center");
   let design, worker, report;
+  const recovery = "kinetic.recovery.v1";
+  function remember() {
+    if (!dialog.open) return;
+    let data;
+    try {
+      data = collect();
+    } catch {
+      return;
+    }
+    try {
+      sessionStorage.setItem(recovery, JSON.stringify(data));
+      $("recover-design").disabled = false;
+      $("draft-state").textContent = "Saved in this tab · " + data.name;
+    } catch {
+      $("draft-state").textContent =
+        "Storage unavailable. Export JSON instead.";
+    }
+  }
+  $("pc-build").addEventListener("change", (e) => {
+    if (e.target.id.startsWith("design-") && e.target.id !== "design-list")
+      remember();
+  });
+  $("recover-design").onclick = () => {
+    try {
+      const d = readProject(
+        sessionStorage.getItem(recovery) ?? "",
+        labs.ranges,
+      );
+      fill(d);
+      status("Recovered · review the draft before applying");
+    } catch {
+      status("No valid draft in this tab");
+    }
+  };
   function renderLibrary() {
+    try {
+      $("recover-design").disabled = !sessionStorage.getItem(recovery);
+    } catch {
+      $("recover-design").disabled = true;
+    }
     const data = stored();
     $("design-list").replaceChildren(
       ...data.map((x, i) => new Option(x.name, i)),
@@ -235,6 +275,7 @@ export function projectCenter(labs, state, load, send) {
   };
   $("pc-build").oninput = (e) => {
     resetStudy();
+    if (e.target.id === "design-name" || e.target.type === "number") remember();
     if (e.target.id.startsWith("design-") && e.target.id !== "design-list")
       preview();
   };
@@ -349,6 +390,7 @@ export function projectCenter(labs, state, load, send) {
       "CSV · speed_kmh,distance_m · 6–60 stops. Odd rows fit a delay and constant deceleration, even rows check the fit. Baseline uses the configured vehicle on a flat bench.",
       "EPA Tier 2 · 37 high-load dynamometer observations in 14 speed bins. Fixed 2.5 L inline-four approximation. Alternate speed groups fit and check charge scale.",
       "EPA 2024 Camry · target forces from published coefficients. Compare current rolling resistance and drag, then fit drag area only. These are calculated targets.",
+      "Compare the Toyota high-load engine against a fuel and efficiency calibration. Inspect the loss breakdown in the report. This fit applies only to this reference.",
     ][i];
     $("evidence-output").replaceChildren();
     $("save-report").disabled = true;
@@ -375,7 +417,7 @@ export function projectCenter(labs, state, load, send) {
     if (imported && (!file || file.size > 100000))
       throw Error("Select a CSV under 100 kB");
     const data = {
-      type: ["engine", "road", "engine", "road", "toyota", "load"][i],
+      type: ["engine", "road", "engine", "road", "toyota", "load", "energy"][i],
       seed: state(),
       road: labs.profile(),
       csv: imported ? await file.text() : "",
@@ -386,9 +428,16 @@ export function projectCenter(labs, state, load, send) {
         ...result,
         engine: data.seed.config,
         vehicle: data.road,
-        version: "1.0.0-rc.3",
+        version: "1.0.0-rc.4",
       };
       renderPlot(report);
+      if (report.reference === "energy") {
+        const r = report.rows.at(-1);
+        $("evidence-output").insertAdjacentHTML(
+          "beforeend",
+          `<h3>High-speed check · ${r.input} rpm</h3><p>Raw indicated torque ${fixed(r.indicated_Nm)} N·m · friction ${fixed(r.friction_Nm)} N·m · accessories ${fixed(r.accessories_Nm)} N·m</p><p>Measured fuel ${fixed(r.measuredFuel_g_s)} g/s · raw ${fixed(r.rawFuel_g_s)} g/s · fitted ${fixed(r.predictedFuel_g_s)} g/s</p><p>Measured torque ${fixed(r.measured)} N·m · estimate ${fixed(r.predicted)} N·m · residual ${fixed(r.residual)} N·m</p>`,
+        );
+      }
       $("save-report").disabled = false;
       status("Validation complete · setup unchanged");
     });
@@ -460,7 +509,7 @@ export function projectCenter(labs, state, load, send) {
         limit: $("study-limit").valueAsNumber,
       },
       (result) => {
-        study = { ...result, draft, version: "1.0.0-rc.3" };
+        study = { ...result, draft, version: "1.0.0-rc.4" };
         const { best, baseline, rows } = study;
         const unit = stop ? "m" : goal === "torque" ? "N·m" : "%";
         const gain = best
@@ -505,6 +554,7 @@ export function projectCenter(labs, state, load, send) {
       engine: stop ? draft.engine : { ...draft.engine, ...best.patch },
     });
     page(0);
+    remember();
     status("Best settings copied · apply or save the draft");
   };
   $("save-report").onclick = () =>

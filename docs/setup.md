@@ -2,7 +2,7 @@
 
 [Project](../README.md) / [Documentation](README.md)
 
-See the [current release checklist](phase90.md#verification) and [camera profiling instructions](phase80.md#verification).
+See the [current release checklist](phase100.md#verification) and [camera profiling instructions](phase80.md#verification).
 
 For cached production builds see [offline setup and updates](phase70.md#70-offline-operation).
 

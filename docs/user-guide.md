@@ -2,6 +2,8 @@
 
 [Project](../README.md) / [Documentation](README.md)
 
+Open **Learn** or search for it in **Explore**. The [lesson guide](learn.md) includes an end-to-end workshop exercise, replay controls and export instructions.
+
 Try [Projects → Optimize](phase90.md#90-parameter-search), [station charging](phase90.md#83-battery-and-charging) or [rider balance](phase90.md#89-motorcycle-rider).
 
 Visit [Explore and shortcuts](phase80.md#72-explore-and-shortcuts) for pinning and history, [Road sound](phase80.md#78-road-sound) for source selection and [Timing drive failure](phase80.md#77-timing-drive-failure) for a repair exercise.

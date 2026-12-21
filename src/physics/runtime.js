@@ -1,3 +1,4 @@
+import { orders } from "./orders.js";
 import { dynamic, cycleDeviation, advanceRotor, slosh } from "./transient.js";
 import {
   loads,
@@ -70,6 +71,9 @@ export class EngineRun {
     this.rotorEnergy = this.cycleNumber = 0;
     this.condition = newCondition(this.config.count);
     this.feedback = resetFeedback();
+    this.fuseOpen = false;
+    this.fuseHeat = 0;
+    this.repairs = [];
     this.soc = 0.9;
     this.externalCoolant = 0;
     this.ventedCoolant = this.rotorAngle = this.spool = this.lostCoolant = 0;
@@ -107,7 +111,20 @@ export class EngineRun {
     this.rebuild();
   }
   service(action) {
-    this.serviceNote = service(this, action);
+    if (action.op === "fuse") {
+      if (!this.stopped || !this.fuseOpen)
+        return (this.serviceNote = "Stop the engine with a blown fuse first.");
+      this.fuseHeat = 0;
+      this.fuseOpen = false;
+      this.serviceNote = "Accessory fuse replaced";
+      this.rebuild();
+    } else this.serviceNote = service(this, action);
+    this.repairs.push({
+      time: this.time,
+      action: action.op,
+      note: this.serviceNote,
+    });
+    if (this.repairs.length > 50) this.repairs.shift();
     if (!this.removed.size && this.reason === "Workshop · assembly incomplete")
       this.reason = "Assembly complete · ready";
     return this.serviceNote;
@@ -272,6 +289,7 @@ export class EngineRun {
     this.loads = loads(this.maps);
     this.cycle.p.journalLoadMPa = this.loads.values.journalMPa;
     this.profile = torqueProfile(this.maps);
+    this.harmonics = orders(this.profile.torque, p.period, this.rpm);
     this.total = aggregate(this.cycle, this.maps);
     this.thermalMap = {
       roadSpeed: this.thermalMap?.roadSpeed,
@@ -351,6 +369,15 @@ export class EngineRun {
         }
       }
       this.time += dt;
+      if (!this.fuseOpen) {
+        const overload = (this.systems.branchA / p.fuseRating) ** 2;
+        this.fuseHeat += (overload - this.fuseHeat) * -Math.expm1(-dt / 2);
+        if (this.fuseHeat >= 1) {
+          this.fuseHeat = 1;
+          this.fuseOpen = true;
+          this.rebuild();
+        }
+      }
       if (dynamic(p) && p.model === "D4") advanceRail(this, dt);
       else this.railBar = p.rail;
       convertExhaust(
@@ -583,11 +610,14 @@ export class EngineRun {
       workshop: {
         removed: [...this.removed],
         note: this.serviceNote,
+        repairs: this.repairs,
         precision: this.precision,
         fastening: structuredClone(this.fastening),
       },
       systems: {
         ...this.systems,
+        fuseOpen: this.fuseOpen,
+        fuseHeat: this.fuseHeat,
         stage: this.liveStage ?? this.systems.compressor,
         cycleNumber: this.cycleNumber,
         cycleFactor: map.combustion.cycleFactor,
@@ -659,6 +689,7 @@ export class EngineRun {
       wear: this.wear,
       age: this.age,
       knock: this.worstKnock,
+      harmonics: this.stopped ? [] : this.harmonics,
       ripple: this.stopped ? 0 : this.profile.rms,
       expansion: this.skirtGrowth,
       clearance: this.clearance,

@@ -2,6 +2,8 @@
 
 [Project](../README.md) / [Documentation](README.md)
 
+See [fuel volatility and humidity](phase100.md#92-mixture-preparation), [accessory faults](phase100.md#93-electrical-and-thermal-faults) and [torque harmonics](phase100.md#98-reports-and-vibration) for settings and assumptions.
+
 See [diesel pressure dynamics](phase90.md#81-diesel-injection), [compressor geometry](phase90.md#85-forced-induction) and [exhaust treatment](phase90.md#86-exhaust-catalyst) for the latest changes.
 
 For the [transient burn and friction equations](phase80.md#76-transient-combustion), [fluid effects](phase80.md#75-fluid-displays) and [timing drive damage](phase80.md#77-timing-drive-failure), see the phase 80 guide.

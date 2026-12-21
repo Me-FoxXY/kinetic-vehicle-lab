@@ -3,6 +3,7 @@ import { captureRun } from "./road-data.js";
 import { startTrial } from "./course.js";
 import { Vehicle } from "./vehicle.js";
 import { sweep, tableCSV } from "./dyno.js";
+let held = false;
 let workerTicks = 0,
   entry,
   scored,
@@ -35,6 +36,9 @@ function record() {
     w = s.wheels;
   const row = {
     time_s: s.time,
+    density_kg_m3: s.atmosphere.density,
+    ambient_kPa: s.atmosphere.pressure,
+    altitude_m: s.p.altitude,
     frame_MPa: s.frame.stress,
     flex_mm: s.frame.flexMM,
     fatigue: s.frame.damage,
@@ -193,6 +197,10 @@ function record() {
 }
 onmessage = ({ data: { type, value } }) => {
   switch (type) {
+    case "lessonHold":
+      held = value;
+      last = performance.now();
+      return;
     case "drawn":
       pending = false;
       return;
@@ -285,7 +293,7 @@ setInterval(() => {
   const now = performance.now(),
     dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  if (!active || !car || !playing) return;
+  if (held || !active || !car || !playing) return;
   const runningTrial = car.trial && !car.trial.complete;
   workerTicks++;
   if (runningTrial) {
