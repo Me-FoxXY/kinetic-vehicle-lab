@@ -22,7 +22,13 @@ export function injectionTrain(
     const available = deltaP * (1 - deficit);
     const maxTime = windowSeconds * weight;
     const requested = wanted * weight;
-    const sag = Math.min(0.42, ((requested / 1e-4) * p.railDrop) / 100);
+    const sag = Math.min(
+      0.42,
+      p.model === "D4"
+        ? ((14000 * ((requested * 1e6) / 835)) / (p.railVolume * deltaP)) *
+            (p.railDrop / 10)
+        : ((requested / 1e-4) * p.railDrop) / 100,
+    );
     const pressure = Math.max(0.1, available * (1 - 0.5 * sag));
     const openFlow = flow * Math.sqrt(pressure / deltaP);
     const area = requested / openFlow;

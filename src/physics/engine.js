@@ -666,7 +666,16 @@ export function solveCycle(
         shaftRadians +
       pumpWattsPerCylinder / omega,
     indicatedTorque = work / shaftRadians;
+  const railPumpW =
+    detailedBurn && combustion.diesel
+      ? ((p.liveRail ?? p.rail) *
+          1e5 *
+          ((fuel * rpm * 6) / period / 835 +
+            (0.35e-6 * (p.liveRail ?? p.rail)) / 1000 / p.count)) /
+        0.78
+      : 0;
   const accessoryWatts =
+    railPumpW +
     (g.two ? (((ports.manifold - ambient) * g.swept * rpm) / 60) * 0.65 : 0) +
     (p.alternatorWatts ?? 0) / p.count +
     ((p.compressorWork ?? 0) * trappedAir * rpm * 6) / period;
@@ -734,6 +743,7 @@ export function solveCycle(
       blowbyPower: blowbyEnthalpy * cyclesPerSecond,
       blowbyKgPerSecond: blowbyMass * cyclesPerSecond,
       airKgPerSecond: trappedAir * cyclesPerSecond,
+      railPumpW,
       pumpWatts: pumpWattsPerCylinder,
       combustionEfficiency: fuelEnergy > 0 ? combustionHeat / fuelEnergy : 0,
       actualAfr: combustion.actualAfr,

@@ -38,6 +38,13 @@ const parts = [
 const settings = [
   ["variation", "Cycle variation", 0, 15, 1, "%"],
   ["needleMs", "Needle ramp", 0.05, 1, 0.01, "ms"],
+  ["railVolume", "Rail volume", 12, 80, 1, "mL"],
+  ["railPump", "Pump displacement", 25, 700, 5, "mm³/rev"],
+  ["pilotPct", "Pilot fuel share", 4, 30, 1, "%"],
+  ["compressorSize", "Compressor diameter scale", 65, 145, 5, "%"],
+  ["blowerRatio", "Blower speed ratio", 1, 4, 0.1, "×"],
+  ["beltLoss", "Belt drive loss", 2, 35, 1, "%"],
+  ["catAge", "Catalyst activity loss", 0, 100, 5, "%"],
   ["railDrop", "Rail droop per 100 mg", 0, 30, 1, "%"],
   ["baffles", "Sump baffling", 0, 100, 5, "%"],
   ["benchG", "Bench acceleration", -1.5, 1.5, 0.05, "g"],
@@ -146,7 +153,7 @@ const settingGroups = [
   ["Cylinder balance", "trimCylinder trimFuel trimSpark"],
   [
     "Transient systems",
-    "variation needleMs railDrop baffles benchG fanOn ramSpeed rotorInertia coreDrop",
+    "variation needleMs railDrop railVolume railPump pilotPct compressorSize blowerRatio beltLoss baffles benchG fanOn ramSpeed rotorInertia coreDrop",
   ],
   [
     "Fuel & ignition",
@@ -170,7 +177,7 @@ const settingGroups = [
   ],
   ["Valve springs", "springRate valveMass seatForce springDamping"],
   ["Geometry", "bore stroke rod journalDiameter bearingSpan"],
-  ["Boost & valve lift", "boostTarget wastegate intercooler lift"],
+  ["Boost & valve lift", "boostTarget wastegate intercooler lift catAge"],
   ["ECU maps", "fuelLow fuelMid fuelHigh advanceLow advanceMid advanceHigh"],
   ["Electrical system", "electrical alternator"],
   [
@@ -588,7 +595,13 @@ function controlsFor(p) {
         : p.model === "S1"
           ? "GX200 reference · 12.4 N·m at 2500 RPM · 4.3 kW at 3600 RPM"
           : "Four-stroke · spark ignition";
-  for (const id of ["dieselAdvance", "cetane"])
+  for (const id of [
+    "dieselAdvance",
+    "cetane",
+    "railVolume",
+    "railPump",
+    "pilotPct",
+  ])
     $(id).closest(".range-control").hidden = !diesel;
   for (const id of [
     "sparkEnergy",
@@ -1158,6 +1171,40 @@ function updateUI() {
     ["Droplet diameter estimate", fmt(s.metrics.dropletMicrons) + " µm"],
     ["Fuel film at ignition", fmt(s.metrics.wallFilmKg * 1e6, 3) + " mg"],
     ["Base friction mean pressure", fmt(s.metrics.fmep / 1e5, 2) + " bar"],
+    ...(s.config.model === "D4" && s.config.transient
+      ? [
+          ["Live fuel rail", fmt(s.rail.bar, 1) + " bar"],
+          ["Fuel pump delivery", fmt(s.rail.flow, 2) + " mL/s"],
+          ["High pressure pump", fmt(s.assembly.metrics.railPumpW, 1) + " W"],
+          [
+            "Fuel per shot",
+            s.shots.map((q) => fmt(q.mass * 1e6, 2)).join(" / ") + " mg",
+          ],
+        ]
+      : []),
+    ...(s.config.induction === "super" && s.config.transient
+      ? [
+          ["Blower bypass", fmt(s.systems.bypass * 100) + "%"],
+          [
+            "Blower drive",
+            fmt(
+              (s.systems.compressorWork * s.assembly.metrics.airKgPerSecond) /
+                1000,
+              2,
+            ) + " kW",
+          ],
+        ]
+      : []),
+    ["Catalyst temperature", fmt(s.catalyst.temperature - 273.15) + " °C"],
+    ["CO conversion", fmt((s.catalyst.conversion ?? 0) * 100, 1) + "%"],
+    [
+      "Tailpipe CO / HC",
+      [s.catalyst.coGps, s.catalyst.hcGps]
+        .map((v) => fmt(v ?? 0, 4))
+        .join(" / ") + " g/s",
+    ],
+    ["Tailpipe CO₂", fmt(s.catalyst.co2Gps ?? 0, 2) + " g/s"],
+    ["Cumulative tailpipe CO₂", fmt(s.catalyst.co2G, 2) + " g"],
     ["Wall heat flux", fmt(c.heatFlux / 1000, 1) + " kW/m²"],
     [
       "Spark kernel threshold",
@@ -1340,7 +1387,7 @@ function updateUI() {
   ];
   const query = $("metric-query").value.toLowerCase().trim();
   const filter = {
-    burn: /burn|core|airborne|droplet|knock|heat|ignition|fuel|vapor|inject|CA50|spark|flame|AFR|charge|gas|CO₂|CO \/|Thermal NO|cylinder pressure/i,
+    burn: /catalyst|tailpipe|rail|shot|blower|burn|core|airborne|droplet|knock|heat|ignition|fuel|vapor|inject|CA50|spark|flame|AFR|charge|gas|CO₂|CO \/|Thermal NO|cylinder pressure/i,
     loads:
       /crank|piston|valve|rod|bearing|journal|shaft|torque|inertia|fatigue|damage|roll|friction/i,
     fluids:

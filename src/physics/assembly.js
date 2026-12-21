@@ -97,6 +97,7 @@ export function aggregate(cycle, maps) {
     "blowbyPower",
     "blowbyKgPerSecond",
     "airKgPerSecond",
+    "railPumpW",
     "pumpWatts",
     "accessoryWatts",
   ]) {

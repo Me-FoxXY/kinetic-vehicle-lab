@@ -80,6 +80,14 @@ const groups = [
       ["charge", "Set charge", 0, 100, 1, "%"],
       ["regen", "Regen share", 0, 100, 1, "%"],
       ["blend", "Hybrid electric demand", 0, 100, 1, "%"],
+      ["adaptiveBlend", "Hybrid load adaptation", 0, 100, 5, "%"],
+      ["reserve", "Hybrid reserve", 0, 80, 1, "%"],
+      ["motorCooling", "Motor cooling", 0, 160, 5, "%"],
+      ["cellSpread", "Cell voltage spread", 0, 250, 5, "mV"],
+      ["initialHealth", "Set pack health", 55, 100, 1, "%"],
+      ["chargerKW", "Station power", 0, 150, 1, "kW"],
+      ["chargeTarget", "Charge target", 50, 100, 1, "%"],
+      ["regenMargin", "Regen ceiling", 0, 100, 5, "%"],
     ],
   ],
   [
@@ -255,6 +263,9 @@ export function setupLabs(
        `<label>${["View", "Powertrain", "Test road", "Dynamics", "Gearbox", "Drive", "Front suspension", "Surface", "Weather"][i]}<select id="option-${k}">${opts.map((v) => `<option value="${v}">${v === "strut" ? "MacPherson" : v === "wishbone" ? "Double wishbone" : v}</option>`).join("")}</select></label>`,
    )
    .join("")}</div>
+ <details class="settings-group" id="power-state"><summary>Electric drive monitor</summary>
+ <p class="hint">Choose Electric or Hybrid. To charge, park in neutral with throttle released, set station power under Motor &amp; battery and resume playback.</p>
+ <div id="power-values" class="road-rows"></div></details>
  <details class="settings-group" id="dynamic-state"><summary>Dynamics monitor</summary><div class="road-rows" id="model-values"></div><div class="lab-row"><button id="drop-wheel">Drop 25 cm</button><button id="roll-test">Roll test</button></div><p class="hint">Advanced · Park with zero throttle and resume playback. Reset after rollover. Advanced Automatic uses fixed planetary ratios.</p></details>
  <details class="settings-group" id="panel-controls"><summary>Doors &amp; bonnet</summary>
  <p class="hint">Stop with throttle released in Body view. Resume playback to move the hinges. Launch closes the panels.</p>
@@ -559,6 +570,8 @@ export function setupLabs(
     $("assist").disabled = settings.auto;
     $("road-clutch").disabled =
       settings.propulsion === "Electric" || settings.auto || settings.assist;
+    $("road-adaptiveBlend").disabled = settings.propulsion !== "Hybrid";
+    $("road-reserve").disabled = settings.propulsion !== "Hybrid";
     $("road-blend").disabled = settings.propulsion !== "Hybrid";
     $("assist").disabled ||= settings.propulsion === "Electric";
   }
@@ -873,6 +886,43 @@ export function setupLabs(
     }
     for (const id of ["road-pause", "hard-stop", "bump"])
       $(id).disabled = s.locked;
+    if ($("power-state").open) {
+      $("power-values").innerHTML =
+        p.propulsion === "Combustion"
+          ? ""
+          : row("Battery control", pack.bms) +
+            row(
+              "Charge / health",
+              f(pack.soc * 100, 3) + " / " + f(pack.health * 100, 3),
+              "%",
+            ) +
+            row(
+              "Cell range",
+              f(pack.cellLow, 3) + " – " + f(pack.cellHigh, 3),
+              "V",
+            ) +
+            row(
+              "Pack delivery",
+              f(pack.volts, 1) + " V / " + f(pack.current, 1),
+              "A",
+            ) +
+            row(
+              "Grid / stored",
+              f(pack.gridWh, 2) + " / " + f(pack.pluggedWh, 2),
+              "Wh",
+            ) +
+            row("Throughput", f(pack.throughputAh, 3), "Ah") +
+            row("Electric share", f(pack.electricShare * 100), "%") +
+            row("Motor current", f(pack.motorCurrent), "A") +
+            row("Back EMF", f(pack.emf), "V") +
+            row(
+              "Copper / core",
+              f(pack.copperW, 0) + " / " + f(pack.ironW, 0),
+              "W",
+            ) +
+            row("Inverter loss", f(pack.inverterW, 0), "W") +
+            row("Motor / pack", f(pack.motorTemp) + " / " + f(pack.temp), "°C");
+    }
     const gear =
       p.gear === -1 ? "R" : !p.gear ? "N" : ev || s.pulleys ? "D" : p.gear;
     if ($("dynamic-state").open) {

@@ -17,6 +17,7 @@ import {
   advanceThermal,
   thermalFlows,
 } from "./engine.js";
+import { advanceRail, newCatalyst, convertExhaust } from "./exhaust.js";
 import { layout } from "./layout.js";
 import { aggregate, sampleAssembly } from "./assembly.js";
 import {
@@ -83,6 +84,9 @@ export class EngineRun {
           piston: 422,
           bearing: 370,
         };
+    this.railBar = cold ? 0 : this.config.rail;
+    this.railFlow = 0;
+    this.catalyst = newCatalyst(cold ? k : 600);
     this.oil = createOilState(this.config.oilCharge);
     this.rpm = cold ? 0 : this.config.rpm;
     this.angle =
@@ -197,6 +201,8 @@ export class EngineRun {
     }
     const a = (this.systems = equipmentState(this));
     const params = {
+      liveRail:
+        dynamic(p) && p.model === "D4" && !this.steady ? this.railBar : p.rail,
       hotSurfaceK: Math.max(this.thermal.head, this.thermal.bridge ?? 0),
       cycleDeviation: cycleDeviation(this.cycleNumber, p.variation),
       journalLoadMPa: this.loads?.values.journalMPa,
@@ -345,6 +351,15 @@ export class EngineRun {
         }
       }
       this.time += dt;
+      if (dynamic(p) && p.model === "D4") advanceRail(this, dt);
+      else this.railBar = p.rail;
+      convertExhaust(
+        this.catalyst,
+        this.total,
+        p,
+        dt,
+        this.liveStage?.turbineW ?? this.systems.turbine,
+      );
       if (dynamic(p) && p.induction === "turbo") advanceRotor(this, dt);
       else {
         this.rotorAngle =
@@ -475,6 +490,11 @@ export class EngineRun {
       this.sinceMap += dt;
       if (
         (wrapped && dynamic(p) && p.variation > 0) ||
+        (!this.steady &&
+          p.model === "D4" &&
+          dynamic(p) &&
+          this.sinceMap > 0.008 &&
+          Math.abs(this.railBar - this.cycle.p.liveRail) > 6) ||
         this.rpm >= 155 !== this.cycle.p.rpm >= 155 ||
         this.sinceMap >= (p.ecu && p.feedbackEnabled ? 0.05 : 0.25) ||
         (this.sinceMap > 0.05 &&
@@ -551,6 +571,13 @@ export class EngineRun {
             bendingMPa: 0,
           }
         : this.loads.values,
+      rail: { bar: this.railBar, flow: this.railFlow },
+      catalyst: {
+        ...this.catalyst,
+        ...(this.stopped
+          ? { coGps: 0, hcGps: 0, co2Gps: 0, conversion: 0, reactionW: 0 }
+          : {}),
+      },
       condition: structuredClone(this.condition),
       partCondition: partCondition(this),
       workshop: {

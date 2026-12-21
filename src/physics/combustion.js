@@ -26,8 +26,12 @@ export function prepareCombustion(
       ? Math.min(1, 0.065 + (p.idleAir ?? 0) * 0.6 + p.throttle * 0.00935)
       : 1);
   const pulses = Math.round(p.pulses ?? 1);
+  const rail =
+    diesel && p.transient && p.fidelity === "engineering"
+      ? (p.liveRail ?? p.rail)
+      : p.rail;
   const deltaP = direct
-    ? Math.max(0.1, p.rail - (diesel ? 32 : 6))
+    ? Math.max(0.1, rail - (diesel ? 32 : 6))
     : p.fuelPressure;
   const density = diesel ? 835 : 745;
   const injectorFlow =
@@ -42,8 +46,17 @@ export function prepareCombustion(
   const windowSeconds = (deadline - start - gap * (pulses - 1)) / (p.rpm * 6);
   let fuel = p.fuelEnabled ? Math.min(wanted, injectorFlow * windowSeconds) : 0;
   let durationSeconds = injectorFlow > 0 ? fuel / injectorFlow : 0;
+  const pilot = p.pilotPct / 100;
   const weights =
-    pulses === 3 ? [0.12, 0.65, 0.23] : pulses === 2 ? [0.18, 0.82] : [1];
+    diesel && p.transient && p.fidelity === "engineering" && pulses > 1
+      ? pulses === 3
+        ? [pilot, 0.83 - pilot, 0.17]
+        : [pilot, 1 - pilot]
+      : pulses === 3
+        ? [0.12, 0.65, 0.23]
+        : pulses === 2
+          ? [0.18, 0.82]
+          : [1];
   let end = start;
   let shots = weights.map((weight, i) => {
     const begin = end + (i ? gap : 0),
@@ -63,6 +76,10 @@ export function prepareCombustion(
       windowSeconds,
       wanted,
     ));
+  }
+  if (dynamic && diesel && rail <= 32) {
+    fuel = durationSeconds = 0;
+    for (const s of shots) Object.assign(s, { mass: 0, openFlow: 0 });
   }
   const cycleFactor = dynamic ? 1 + (p.cycleDeviation ?? 0) : 1;
   const compressedT = chargeTemperature * (p.compression * 0.83) ** 0.34;
