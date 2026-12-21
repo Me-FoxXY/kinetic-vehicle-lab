@@ -58,6 +58,7 @@ export function blueprint(architecture) {
         }
       : {}),
     ...(architecture === "Supercar" ? { wingAngle: 15, downforce: 0.55 } : {}),
+    ...(architecture === "Hybrid" ? { adaptiveBlend: 75 } : {}),
     ...(architecture === "Electric"
       ? { motorKW: 210, motorNm: 390, packKWh: 82 }
       : {}),

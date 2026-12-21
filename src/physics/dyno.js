@@ -14,6 +14,8 @@ export function copyEngine(seed = {}, config = {}) {
   r.steady = config.mode === "governed";
   r.soc = seed.systems?.soc ?? r.soc;
   r.lostCoolant = seed.systems?.lostCoolant ?? 0;
+  if (seed.catalyst) r.catalyst = { ...seed.catalyst };
+  if (seed.rail) r.railBar = seed.rail.bar;
   r.externalCoolant = seed.cooling?.externalLitres ?? 0;
   r.ventedCoolant = seed.systems?.ventedCoolant ?? 0;
   if (r.damage >= 1) r.stop();
@@ -46,9 +48,13 @@ export const columns = [
 ];
 export function* sweep(seed, options = {}) {
   const { start = 1000, end = 6000, step = 250, throttle = 100 } = options;
-  if (
-    !(start >= 600 && end <= 6000 && start < end && step >= 50 && step <= 1000)
-  )
+  if (!(
+    start >= 600 &&
+    end <= 6000 &&
+    start < end &&
+    step >= 50 &&
+    step <= 1000
+  ))
     throw Error("Choose an increasing RPM range between 600 and 6,000.");
   const r = copyEngine(seed, { mode: "governed", throttle, rpm: start });
   if (r.stopped)

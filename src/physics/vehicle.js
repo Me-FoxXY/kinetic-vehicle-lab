@@ -237,6 +237,11 @@ export class Vehicle {
       requestShift(this, changes.gear);
     if (changes.propulsion === "Combustion")
       Object.assign(this.pack, {
+        gridW: 0,
+        motorLossW: 0,
+        copperW: 0,
+        ironW: 0,
+        inverterW: 0,
         axle: 0,
         shaftW: 0,
         watts: 0,
@@ -265,7 +270,11 @@ export class Vehicle {
         w.bump = 0;
       }
     }
-    if (changes.charge !== undefined || changes.packKWh !== undefined)
+    if (
+      changes.charge !== undefined ||
+      changes.packKWh !== undefined ||
+      changes.initialHealth !== undefined
+    )
       this.pack = newPack(this.p);
     const ev = this.p.propulsion === "Electric";
     if (ev && this.p.gear > 0) this.p.gear = 1;
