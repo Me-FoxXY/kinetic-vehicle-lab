@@ -70,6 +70,10 @@ test("Road audio uses physical contact work and driven wheel speeds, including r
   assert.ok(roadSound(s).scrubW > 4999);
   s.wheels[0].load = 0;
   assert.ok(roadSound(s).scrubW < 1e-6);
+  s.p.dynamics = "Advanced";
+  s.p.transmission = "Automatic";
+  s.hydraulic.stage = { sun: 30, ws: 210, wc: 70 };
+  assert.ok(Math.abs(roadSound(s).meshHz - 4200 / (2 * Math.PI)) < 1e-8);
   s.p.gear = 0;
   assert.equal(roadSound(s).mesh, 0);
 });

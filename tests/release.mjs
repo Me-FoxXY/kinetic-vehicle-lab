@@ -52,6 +52,7 @@ try {
   await click("#settings-close");
   await click("#data-toggle");
   await waitText("#telemetry", "Needle lift");
+  await waitText("#telemetry", "Wall heat flux");
   await waitText("#telemetry", "Fan / air speed");
   await click("#data-close");
   await click("#settings-toggle");
@@ -106,6 +107,10 @@ try {
     () => Number(document.querySelector("#velocity").textContent) > 4,
   );
   await click("#monitor-open");
+  await click("#sound");
+  await select("#sound-mix", "tyres");
+  await waitText("#sound", "Sound on");
+  await select("#sound-mix", "drive");
   await click("#record");
   await page.waitForFunction(
     () => Number(document.querySelector("#seek-record").max) > 4,
@@ -117,6 +122,7 @@ try {
     () => document.querySelector("#seek-record").valueAsNumber > 0,
   );
   await click("#live");
+  await click("#sound");
   await click("#monitor-close");
   await click("#hard-stop");
   await page.waitForFunction(
@@ -215,6 +221,18 @@ try {
   await waitText("#pc-frames", "41 0C");
   await click("#clear-dtc");
   await click('[data-project="2"]');
+  for (const [id, count] of [
+    ["4", 14],
+    ["5", 11],
+  ]) {
+    await select("#pc-reference", id);
+    await click("#run-fit");
+    await get("#save-report:enabled").waitFor();
+    const result = JSON.parse(await csv("#save-report"));
+    assert.equal(result.rows.length, count);
+    assert.ok(result.source.startsWith("US EPA"));
+    assert.ok(Number.isFinite(result.mae));
+  }
   await select("#pc-reference", "1");
   await click("#run-fit");
   await waitText("#project-status", "Validation complete");

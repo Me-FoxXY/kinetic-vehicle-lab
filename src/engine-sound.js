@@ -45,11 +45,17 @@ export function roadSound(s) {
   const teeth =
     s.p.gear > 0 ? Math.round(70 / (1 + s.p["ratio" + s.p.gear])) : 0;
   const electric = s.p.propulsion === "Electric";
+  const stage =
+    s.p.dynamics === "Advanced" &&
+    s.p.transmission === "Automatic" &&
+    s.hydraulic?.stage;
   const meshHz = electric
     ? (Math.abs(s.pack.rpm) / 60) * 4
     : s.p.transmission === "CVT"
       ? 0
-      : shaftHz * (70 - teeth);
+      : stage
+        ? (stage.sun * Math.abs(stage.ws - stage.wc)) / (2 * Math.PI)
+        : shaftHz * (70 - teeth);
   const torque = Math.abs((electric ? s.pack.torque : s.transfer) ?? 0);
   return {
     scrubW,
