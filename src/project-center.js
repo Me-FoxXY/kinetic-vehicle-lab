@@ -106,6 +106,7 @@ export function projectCenter(labs, state, load, send) {
  <p id="design-note"></p>
  <div class="pc-actions"><button id="apply-design" class="pc-primary">Apply to simulator</button><button id="save-design">Save copy</button><button id="export-design">Export JSON</button><label class="pc-file">Import JSON<input type="file" id="import-design" accept=".json"></label></div>
  <h3>Local designs</h3>
+ <div class="pc-actions"><button id="recover-design" disabled>Recover draft</button><small id="draft-state">Valid edits are kept in this tab.</small></div>
  <div class="pc-row"><select aria-label="Local designs" id="design-list"></select><button id="load-design">Open copy</button><button id="delete-design">Delete</button></div>
  </section>
  <section id="pc-bus" hidden>
@@ -134,7 +135,46 @@ export function projectCenter(labs, state, load, send) {
   );
   const dialog = $("project-center");
   let design, worker, report;
+  const recovery = "kinetic.recovery.v1";
+  function remember() {
+    if (!dialog.open) return;
+    let data;
+    try {
+      data = collect();
+    } catch {
+      return;
+    }
+    try {
+      sessionStorage.setItem(recovery, JSON.stringify(data));
+      $("recover-design").disabled = false;
+      $("draft-state").textContent = "Saved in this tab · " + data.name;
+    } catch {
+      $("draft-state").textContent =
+        "Storage unavailable. Export JSON instead.";
+    }
+  }
+  $("pc-build").addEventListener("change", (e) => {
+    if (e.target.id.startsWith("design-") && e.target.id !== "design-list")
+      remember();
+  });
+  $("recover-design").onclick = () => {
+    try {
+      const d = readProject(
+        sessionStorage.getItem(recovery) ?? "",
+        labs.ranges,
+      );
+      fill(d);
+      status("Recovered · review the draft before applying");
+    } catch {
+      status("No valid draft in this tab");
+    }
+  };
   function renderLibrary() {
+    try {
+      $("recover-design").disabled = !sessionStorage.getItem(recovery);
+    } catch {
+      $("recover-design").disabled = true;
+    }
     const data = stored();
     $("design-list").replaceChildren(
       ...data.map((x, i) => new Option(x.name, i)),
@@ -235,6 +275,7 @@ export function projectCenter(labs, state, load, send) {
   };
   $("pc-build").oninput = (e) => {
     resetStudy();
+    if (e.target.id === "design-name" || e.target.type === "number") remember();
     if (e.target.id.startsWith("design-") && e.target.id !== "design-list")
       preview();
   };
@@ -390,6 +431,13 @@ export function projectCenter(labs, state, load, send) {
         version: "1.0.0-rc.3",
       };
       renderPlot(report);
+      if (report.reference === "energy") {
+        const r = report.rows.at(-1);
+        $("evidence-output").insertAdjacentHTML(
+          "beforeend",
+          `<h3>High-speed check · ${r.input} rpm</h3><p>Raw indicated torque ${fixed(r.indicated_Nm)} N·m · friction ${fixed(r.friction_Nm)} N·m · accessories ${fixed(r.accessories_Nm)} N·m</p><p>Measured fuel ${fixed(r.measuredFuel_g_s)} g/s · raw ${fixed(r.rawFuel_g_s)} g/s · fitted ${fixed(r.predictedFuel_g_s)} g/s</p><p>Measured torque ${fixed(r.measured)} N·m · estimate ${fixed(r.predicted)} N·m · residual ${fixed(r.residual)} N·m</p>`,
+        );
+      }
       $("save-report").disabled = false;
       status("Validation complete · setup unchanged");
     });
@@ -506,6 +554,7 @@ export function projectCenter(labs, state, load, send) {
       engine: stop ? draft.engine : { ...draft.engine, ...best.patch },
     });
     page(0);
+    remember();
     status("Best settings copied · apply or save the draft");
   };
   $("save-report").onclick = () =>

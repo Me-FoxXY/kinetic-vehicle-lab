@@ -1,3 +1,4 @@
+import { orders } from "./orders.js";
 import { dynamic, cycleDeviation, advanceRotor, slosh } from "./transient.js";
 import {
   loads,
@@ -288,6 +289,7 @@ export class EngineRun {
     this.loads = loads(this.maps);
     this.cycle.p.journalLoadMPa = this.loads.values.journalMPa;
     this.profile = torqueProfile(this.maps);
+    this.harmonics = orders(this.profile.torque, p.period, this.rpm);
     this.total = aggregate(this.cycle, this.maps);
     this.thermalMap = {
       roadSpeed: this.thermalMap?.roadSpeed,
@@ -687,6 +689,7 @@ export class EngineRun {
       wear: this.wear,
       age: this.age,
       knock: this.worstKnock,
+      harmonics: this.stopped ? [] : this.harmonics,
       ripple: this.stopped ? 0 : this.profile.rms,
       expansion: this.skirtGrowth,
       clearance: this.clearance,

@@ -289,6 +289,14 @@ export function navigation() {
     );
     add(
       "Engine",
+      "Learn",
+      "Interactive lessons and experiments",
+      () => id("learn-open").click(),
+      "training tutorial guide practice course beginner",
+      current(),
+    );
+    add(
+      "Engine",
       "Projects",
       "Build, import or export a vehicle",
       () => id("projects").click(),

@@ -1,4 +1,5 @@
 import { EngineRun } from "./runtime.js";
+let held = false;
 let run = new EngineRun(),
   selected = 1,
   running = true,
@@ -9,6 +10,10 @@ let run = new EngineRun(),
   published;
 onmessage = ({ data: { type, value } }) => {
   switch (type) {
+    case "lessonHold":
+      held = value;
+      last = performance.now();
+      return;
     case "clearCodes":
       run.freezeFrame = null;
       break;
@@ -76,7 +81,7 @@ setInterval(() => {
   const now = performance.now(),
     elapsed = Math.min(0.1, (now - last) / 1000);
   last = now;
-  if (!running && !dirty) return;
+  if (held || (!running && !dirty)) return;
   dirty = false;
   if (running) run.advance(elapsed * scale);
   if (run.stopped) running = false;

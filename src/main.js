@@ -1248,6 +1248,12 @@ function updateUI() {
         ? "None"
         : fmt(s.metrics.knockAngle) + "° crank",
     ],
+    ...(s.harmonics ?? [])
+      .slice(0, 3)
+      .map(({ order, hz, amplitude }) => [
+        "Torque order " + fmt(order, 2),
+        fmt(hz) + " Hz · " + fmt(amplitude) + " N·m",
+      ]),
     ["Torque ripple RMS", fmt(s.ripple) + " N·m"],
     ["Engine roll", fmt((s.mountAngle * 180) / Math.PI, 4) + "°"],
     [
@@ -1478,22 +1484,25 @@ function drawChart() {
   if ($("data-panel").hidden) return;
   const period = state?.config.period ?? 720;
   const trace = $("chart-mode").value;
-  const reference =
-    pinnedCycle?.period === period && trace !== "pv" ? pinnedCycle : null;
+  const reference = pinnedCycle?.period === period ? pinnedCycle : null;
+  $("pin-cycle").disabled = !pinnedCycle && !samples.length;
   $("pin-cycle").textContent = pinnedCycle
     ? "Clear pinned cycle"
     : "Pin cycle for comparison";
   $("cycle-delta").textContent =
-    pinnedCycle && !reference
-      ? "Choose a matching cycle length and an angle trace."
-      : "";
+    pinnedCycle && !reference ? "Choose a matching cycle length." : "";
   $("pv-work").hidden = trace !== "pv" || !samples.length;
-  if (trace === "pv")
+  if (trace === "pv") {
+    if (reference)
+      $("cycle-delta").textContent =
+        `Dashed · ${reference.model} #${reference.id} · ${fmt(reference.rpm, 0)} rpm · Δ loop work ${fmt(integrateLoop(samples) - integrateLoop(reference.samples), 2)} J`;
     return drawPV(
       $("chart"),
       samples,
       state?.assembly.cylinders[selectedCylinder - 1],
+      reference?.samples,
     );
+  }
   const conversion = {
     intakeLift: [1000, "mm"],
     exhaustLift: [1000, "mm"],
@@ -1924,6 +1933,12 @@ const updateCycle = setupStudio((local) => {
 workspace();
 import { projectCenter } from "./project-center.js";
 projectCenter(labs, () => state, loadEngine, send);
+import { learn } from "./learn.js";
+learn((on) => {
+  send("lessonHold", on);
+  labs.lessonHold(on);
+  monitor.lessonHold(on);
+});
 if (import.meta.env.PROD && "serviceWorker" in navigator)
   navigator.serviceWorker
     .register("./sw.js")

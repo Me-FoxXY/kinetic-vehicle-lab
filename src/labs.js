@@ -1260,6 +1260,10 @@ export function setupLabs(
       car = null;
       trail = [];
     },
+    lessonHold: (on) => {
+      if (on) releaseInputs();
+      post("lessonHold", on);
+    },
     isRoad: road,
     roadFrame(s) {
       scene?.road(s, mode);
