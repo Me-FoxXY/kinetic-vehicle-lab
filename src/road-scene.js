@@ -2,7 +2,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { coachwork } from "./vehicle-body.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { ratios } from "./physics/vehicle.js";
+import { gearBatch } from "./gear-batch.js";
 
 const V = (...a) => new T.Vector3(...a),
   half = Math.PI / 2,
@@ -187,6 +187,21 @@ export function roadScene(scene) {
   for (const z of [-1.39, 1.29])
     shaft(frame, alloy, 0.022, 0.97, 0, 0.69, z, "x");
   for (const z of [-0.81, 0.7]) box(frame, steel, 0, 0.24, z, 1.04, 0.06, 0.07);
+  // Rear silencer and two exhaust runs are separated from the frame in the teardown view.
+  const exhaust = group(body);
+  exhaust.name = "Exhaust and heat shields";
+  for (const side of [-1, 1]) {
+    const x = side * 0.315;
+    link(exhaust, steel, 0.029, V(side * 0.25, 0.49, 1.17), V(x, 0.194, 0.675));
+    shaft(exhaust, steel, 0.029, 2.21, x, 0.194, -0.429);
+    shaft(exhaust, alloy, 0.071, 0.318, x, 0.194, 0.328);
+    box(exhaust, alloy, x, 0.214, -1.635, 0.305, 0.159, 0.452, 0.068);
+    shaft(exhaust, steel, 0.044, 0.32, x, 0.212, -1.986);
+    shaft(exhaust, dark, 0.036, 0.012, x, 0.212, -2.146);
+    for (let j = 0; j < 8; j++)
+      box(exhaust, steel, x, 0.136, -1.79 + j * 0.045, 0.226, 0.011, 0.016);
+  }
+  batchRigid(exhaust);
   batchRigid(frame);
   // Axial clutch stack and parallel shaft gearbox with exposed teeth.
   const clutch = group(unit, 0, 0, 0.56),
@@ -278,38 +293,13 @@ export function roadScene(scene) {
     outer.position.z = -0.11 * spread;
     for (const hub of planets) hub.rotation.z = spin;
   }
-  const gears = [];
-  for (let i = 1; i <= 6; i++) {
-    const z = 0.32 - (i - 1) * 0.12,
-      r = 0.174 / (1 + ratios[i]);
-    const pair = [];
-    for (let j = 0; j < 2; j++) {
-      const g = group(unit, j * 0.174, 0, z),
-        R = j ? 0.174 - r : r;
-      const count = Math.round((70 * R) / 0.174);
-      const wheel = shaft(g, steel, R - 0.004, 0.058);
-      const edge = teeth(g, alloy, R, count, 0, 0.053);
-      ring(g, dark, R * 0.76, 0.004, 0, 0, 0.029);
-      shaft(g, alloy, 0.037, 0.072);
-      for (let a = 0; a < 6; a++)
-        shaft(
-          g,
-          dark,
-          R * 0.085,
-          0.061,
-          R * 0.55 * Math.cos((a * turn) / 6),
-          R * 0.55 * Math.sin((a * turn) / 6),
-        );
-      batchRigid(g);
-      pair.push({ g, wheel, edge, R });
-    }
-    gears.push(pair);
-  }
+  const gears = gearBatch(unit);
   const rails = group(unit);
   for (const y of [-0.155, 0.155]) {
     shaft(rails, steel, 0.012, 0.82, -0.03, y, 0);
     shaft(rails, steel, 0.012, 0.82, 0.202, y, 0);
   }
+  batchRigid(rails);
   const prop = group(drive, 0, 0.37, -0.8);
   shaft(prop, dark, 0.054, 1.05);
   box(prop, gold, 0, 0.053, 0, 0.017, 0.006, 0.89);
@@ -317,12 +307,14 @@ export function roadScene(scene) {
     shaft(prop, alloy, 0.068, 0.09, 0, 0, z);
     ring(prop, red, 0.072, 0.009, 0, 0, z);
   }
+  batchRigid(prop);
   link(drive, alloy, 0.048, V(0.174, 0.42, -0.13), V(0, 0.37, -0.38));
   const diff = group(drive, 0, 0.34, -1.41);
   shaft(diff, dark, 0.145, 0.34, 0, 0, 0, "x");
   shaft(diff, steel, 0.09, 0.36, 0, 0, 0.105);
   for (let i = -2; i <= 2; i++)
     shaft(diff, steel, 0.151, 0.014, i * 0.044, 0, 0, "x");
+  batchRigid(diff);
   const pack = group(body, 0, 0.16, -0.17),
     motor = group(drive, 0.17, 0.37, -0.16),
     armature = group(motor);
@@ -382,9 +374,11 @@ export function roadScene(scene) {
       ).rotation.z = a;
   }
   for (const z of [-0.16, 0.16]) ring(motor, alloy, 0.139, 0.016, 0, 0, z);
+  batchRigid(armature);
   const rack = group(body, 0, 0.35, 1);
   shaft(rack, steel, 0.038, 0.88, 0, 0, 0, "x");
   for (const x of [-0.4, 0.4]) shaft(rack, gold, 0.046, 0.09, x, 0, 0, "x");
+  batchRigid(rack);
   function differential(parent) {
     const caseGroup = group(parent),
       carrier = group(caseGroup),
@@ -407,6 +401,7 @@ export function roadScene(scene) {
     for (const y of [-0.07, 0.07])
       shaft(carrier, copper, 0.043, 0.058, 0, y, 0, "y");
     shaft(carrier, dark, 0.014, 0.24, 0, 0, 0, "y");
+    batchRigid(carrier);
     return (s, a, z, spread) => {
       caseGroup.position.set(0, 0.34, z);
       caseGroup.visible = a === 0 ? s.p.drive !== "RWD" : s.p.drive !== "FWD";
@@ -441,6 +436,16 @@ export function roadScene(scene) {
   const wheels = [];
   for (let i = 0; i < 4; i++) {
     const side = i % 2 ? -1 : 1;
+    // Rear corners reuse the baked geometry of the matching front corner.
+    // Clone the transforms so service offsets and wear remain independent.
+    if (i >= 2) {
+      const hub = wheels[i - 2].hub.clone();
+      world.add(hub);
+      const [spin, pads, caliper] = hub.children;
+      const [rim, rotor] = spin.children;
+      wheels.push({ rim, rotor, pads, caliper, hub, spin, side });
+      continue;
+    }
     const hub = group(world),
       spin = group(hub),
       rim = group(spin),
@@ -650,6 +655,10 @@ export function roadScene(scene) {
     const spread = Number(!detail && p.view === "Exploded"),
       open = detail || spread || p.view === "Cutaway";
     const ev = p.propulsion === "Electric";
+    exhaust.visible = !ev && !detail && !single && !exterior;
+    exhaust.position.y = -spread * 0.54;
+    exhaust.scale.z = p.wheelbase / 2.72;
+    exhaust.position.z = p.wheelbase * (0.5 - p.front / 100);
     ground.visible = !detail && p.course === "Bench";
     ground.rotation.y = -s.yaw;
     grid.position.set(-(s.y % 0.5), 0.005, -(s.x % 0.5));
@@ -722,22 +731,7 @@ export function roadScene(scene) {
                   (1 - (epicyclic ? s.hydraulic.pressure : s.engagement)))),
       );
       shaftOut.position.x = epicyclic ? 0 : 0.174 + spread * 0.19;
-      gears.forEach((pair, i) =>
-        pair.forEach(({ g, wheel, edge, R }, j) => {
-          g.visible = !s.pulleys && !epicyclic;
-          if (!g.visible) return;
-          const selected =
-            (p.gear === i + 1 && s.shift < 0.16 && !s.box.fault) ||
-            s.box.outgoing === i + 1;
-          const ratio = p["ratio" + (i + 1)];
-          const radius = 0.174 / (1 + ratio);
-          g.position.x = j * (0.174 + spread * 0.19);
-          g.scale.x = g.scale.y = (j ? 0.174 - radius : radius) / R;
-          g.rotation.z = j ? -s.input / ratio : s.input;
-          edge.material = selected ? active : alloy;
-          wheel.material = selected ? gold : steel;
-        }),
-      );
+      gears(s, spread, rails.visible);
       prop.visible = p.drive !== "FWD";
       diff.visible = prop.visible && !open;
       forwardShaft.visible = p.drive !== "RWD";
@@ -842,11 +836,13 @@ export function roadScene(scene) {
       updateShell.dispose();
       world.removeFromParent();
       const materials = new Set([active, gold, steel, alloy]);
+      const geometries = new Set();
       world.traverse((o) => {
-        o.geometry?.dispose();
+        if (o.geometry) geometries.add(o.geometry);
         if (o.material) materials.add(o.material);
         if (o.isInstancedMesh) o.dispose();
       });
+      geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
     },
   };

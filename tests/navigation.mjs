@@ -67,6 +67,15 @@ try {
   await get(".labs button:enabled").first().waitFor();
   assert.equal(await page.title(), "Kinetic Vehicle Lab");
   const mode = get("#workspace-mode");
+  await key("Control+k");
+  await get("#find-text").fill("oil pump");
+  await get("#find-list .find-pin").first().click();
+  await get("#find-text").fill("");
+  await click('#find-groups button:text-is("Pinned")');
+  assert.equal(await get("#find-list .find-action").count(), 1);
+  await get("#find-list .find-pin").click();
+  assert.equal(await get("#find-list .find-action").count(), 0);
+  await key("Escape");
   await mode.selectOption("explore");
   assert.ok(await get(".lesson").isVisible());
   await mode.selectOption("workshop");

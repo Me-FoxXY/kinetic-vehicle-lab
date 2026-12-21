@@ -14,6 +14,7 @@ export function copyEngine(seed = {}, config = {}) {
   r.steady = config.mode === "governed";
   r.soc = seed.systems?.soc ?? r.soc;
   r.lostCoolant = seed.systems?.lostCoolant ?? 0;
+  r.externalCoolant = seed.cooling?.externalLitres ?? 0;
   r.ventedCoolant = seed.systems?.ventedCoolant ?? 0;
   if (r.damage >= 1) r.stop();
   else r.rebuild();
