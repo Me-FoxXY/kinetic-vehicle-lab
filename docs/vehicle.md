@@ -2,6 +2,8 @@
 
 [Project](../README.md) / [Documentation](README.md)
 
+See [body changes](phase80.md#74-body-and-chassis) and [road sound](phase80.md#78-road-sound) for the latest vehicle controls.
+
 These sections cover the baseline model. See [Advanced dynamics](phase70.md#61-gearbox-and-converter) for converter behaviour, wheel loads, steering response, wind and test routes.
 
 The two road workspaces share a vehicle. Switching between them keeps the current run. **Engine** and **Dyno** use a separate bench. Start with a [dyno sweep](analysis.md#dynamometer) if you want to compare engine output before launching.

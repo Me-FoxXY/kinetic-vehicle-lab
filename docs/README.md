@@ -6,6 +6,7 @@
 
 | I want to… | Guide |
 | --- | --- |
+| Pin tools, test a timing failure or compare EPA readings | [Refinements and reference checks](phase80.md) |
 | Build a vehicle, trace ECU signals or run a measurement check | [Vehicle dynamics and engineering projects](phase70.md) |
 | Explore the studio and engine transient models | [Studio and transient systems](phase60.md) |
 | Run the app on a computer or phone | [Setup and troubleshooting](setup.md) |
@@ -26,11 +27,11 @@
 - **Dynamometer calibration** — [import eight synthetic V12 readings](analysis.md#try-a-calibration-file) and compare fit and check errors.
 - **Road testing** — [drive a course](vehicle.md#driving), then export the [wheel and road measurements](analysis.md#choosing-an-export).
 
-[Current checks](phase70.md#verification), [phase 60 checks](phase60.md#verification) and [phase 50 results](roadmap.md) include the tested browsers, performance results, reproduction steps and outstanding physical checks.
+[Current checks](phase80.md#verification), [phase 70 checks](phase70.md#verification), [phase 60 checks](phase60.md#verification) and [phase 50 results](roadmap.md) include the tested browsers, performance results, reproduction steps and outstanding physical checks.
 
 ## Phase index
 
-The guides group the first 70 development phases by topic. Use this table to find a phase by number.
+The guides group the first 80 development phases by topic. Use this table to find a phase by number.
 
 | Phase | Topic |
 | --- | --- |
@@ -104,3 +105,13 @@ The guides group the first 70 development phases by topic. Use this table to fin
 | 68 | [ECU and simulated CAN](phase70.md#68-ecu-wiring-and-diagnostics) |
 | 69 | [Measurement and validation](phase70.md#69-measurement-and-validation) |
 | 70 | [Offline operation and release checks](phase70.md#70-offline-operation) |
+| 71 | [Rendering performance](phase80.md#71-rendering-performance) |
+| 72 | [Explore and shortcuts](phase80.md#72-explore-and-shortcuts) |
+| 73 | [Engine detail](phase80.md#73-engine-detail) |
+| 74 | [Body and chassis](phase80.md#74-body-and-chassis) |
+| 75 | [Fluid displays](phase80.md#75-fluid-displays) |
+| 76 | [Transient combustion](phase80.md#76-transient-combustion) |
+| 77 | [Timing drive failure](phase80.md#77-timing-drive-failure) |
+| 78 | [Road sound](phase80.md#78-road-sound) |
+| 79 | [Reference comparisons](phase80.md#79-reference-comparisons) |
+| 80 | [Release checks](phase80.md#80-release-checks) |

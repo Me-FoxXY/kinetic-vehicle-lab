@@ -4,7 +4,7 @@
 
 # Kinetic Vehicle Lab
 
-[**v1.0.0-rc.1**](docs/phase70.md) · [Simulator checks](https://github.com/Me-FoxXY/kinetic-vehicle-lab/actions/workflows/checks.yml) · [Branches](https://github.com/Me-FoxXY/kinetic-vehicle-lab/branches) · [Contributing](CONTRIBUTING.md)
+[**v1.0.0-rc.2**](docs/phase80.md) · [Simulator checks](https://github.com/Me-FoxXY/kinetic-vehicle-lab/actions/workflows/checks.yml) · [Branches](https://github.com/Me-FoxXY/kinetic-vehicle-lab/branches) · [Contributing](CONTRIBUTING.md)
 
 Inspect a firing engine, measure its output on a dynamometer and drive the resulting powertrain in a browser. Choose from **21 engine configurations** and follow the energy from fuel injection and ignition to wheel torque and vehicle motion.
 
@@ -34,7 +34,23 @@ On Windows, you can double-click **Start Simulator.cmd** after cloning. It insta
 3. Choose **Burn** on the [combustion timeline](docs/user-guide.md#combustion-timeline) to pause at 50% burn progress. Drag across the 720° cycle to compare injection, spark, combustion and exhaust.
 4. Open **Engineering data**. Compare the crank angles of peak heat release and peak cylinder pressure. Export the cylinder cycle as CSV to inspect the samples.
 
-## New in phases 61–70
+## New in phases 71–80
+
+Press **Ctrl K** to find a control. Star the ones you use most, or return to the last six through **Recent**. The [phase guide](docs/phase80.md) explains the new controls, assumptions and measured performance.
+
+| Experiment | Starting point |
+| --- | --- |
+| Investigate a weak spark | **Engine setup → Transient systems**. Enable transient physics and reduce spark energy. Watch the kernel threshold and heat flux in Engineering data. |
+| Trace fluid loss | Set an oil or coolant leak, select **Lubrication** or **Cooling** and check the lost volume. |
+| Repair a failed timing drive | Choose a four-stroke piston engine. Set **Timing chain damage** to 100% and run it. Inspect the fault in Monitor and replace the timing drive in Workshop. |
+| Listen to tyre slip or gear engagement | Open **Monitor → Sound mix** in Vehicle and enable sound. |
+| Compare predictions with published data | Open **Projects → Validation** and select the EPA Toyota dynamometer or Camry road-load reference. |
+
+![Dynamometer comparison with errors at independent check speeds](docs/dyno-reference.png)
+
+The [validation results](docs/phase80.md#79-reference-comparisons) show substantial torque errors at high speed. The model is suitable for exploring mechanisms and sensitivities. Physical service, safety and design decisions require independent measurements.
+
+## Projects and vehicle dynamics
 
 Build a vehicle, investigate its signals and check the model against measurements. [Read the release guide](docs/phase70.md) for the assumptions behind each calculation.
 
@@ -51,7 +67,7 @@ On smaller screens, search for **Projects** in Explore. Production builds suppor
 
 ![Vehicle and engine design editor](docs/projects.png)
 
-This release candidate uses reduced-order vehicle dynamics and training values for mechanical joints. Hardware checks and independent modern vehicle measurements remain open.
+This release candidate uses reduced-order vehicle dynamics and training values for mechanical joints. Hardware checks and independent road testing remain open.
 
 ## Studio and transient engine controls
 
@@ -112,4 +128,4 @@ See [engine fidelity and limits](docs/engine.md), [vehicle dynamics](docs/vehicl
 | `npm run build` | Generate the static app in `dist/`. |
 | `npm run preview` | Serve the current build locally. |
 
-[Release checks and browser results](docs/phase70.md#verification) · [Developer guide](docs/architecture.md) · [Documentation and phase index](docs/README.md) · [Engineering references](docs/references.md)
+[Release checks and browser results](docs/phase80.md#verification) · [Developer guide](docs/architecture.md) · [Documentation and phase index](docs/README.md) · [Engineering references](docs/references.md)

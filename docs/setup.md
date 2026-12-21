@@ -2,6 +2,8 @@
 
 [Project](../README.md) / [Documentation](README.md)
 
+The [current release checklist](phase80.md#verification) includes desktop compatibility and profiling instructions.
+
 For cached production builds see [offline setup and updates](phase70.md#70-offline-operation).
 
 ## Local development

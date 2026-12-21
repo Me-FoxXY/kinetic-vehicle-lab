@@ -2,6 +2,8 @@
 
 [Project](../README.md) / [Documentation](README.md)
 
+For the latest [transient burn and friction equations](phase80.md#76-transient-combustion), [fluid effects](phase80.md#75-fluid-displays) and [timing drive damage](phase80.md#77-timing-drive-failure), see the phase 80 guide.
+
 Each snapshot represents a shared shaft angle. Individual cylinders use the firing order to offset their local angle. The [engine family table](user-guide.md#engine-families) lists the preset displacement and interval.
 
 [Choosing fidelity](#choosing-fidelity) · [Engine cycle and shaft](#engine-cycle-and-shaft) · [Alternative cycles](#alternative-cycles) · [Combustion and gas dynamics](#combustion-and-gas-dynamics) · [Combustion regions](#combustion-regions) · [Burning and exhaust estimates](#burning-and-exhaust-estimates) · [Induction, ECU and electrical system](#induction-ecu-and-electrical-system) · [ECU calibration](#ecu-calibration) · [Fluids, heat and faults](#fluids-heat-and-faults) · [Fluid supply and return](#fluid-supply-and-return) · [Fluids and heat](#fluids-and-heat) · [Loads, shaft flex and fatigue](#loads-shaft-flex-and-fatigue) · [Loaded geometry and valve dynamics](#loaded-geometry-and-valve-dynamics) · [Failure sequences](#failure-sequences)
