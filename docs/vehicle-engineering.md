@@ -2,6 +2,8 @@
 
 [Project](../README.md) / [Documentation](README.md) / [Driving and tests](vehicle.md#driving)
 
+New [frame load diagnostics](phase90.md#88-frame-stress-and-fatigue) and [rider controls](phase90.md#89-motorcycle-rider) are in Vehicle setup.
+
 The [phase 80 capture](phase80.md#verification) includes a repeatable six-camera command and raw CSV.
 
 See [advanced steering and contact](phase70.md#63-steering-and-suspension), [new routes](phase70.md#65-body-motion-and-test-routes) and [current measurements](phase70.md#verification).

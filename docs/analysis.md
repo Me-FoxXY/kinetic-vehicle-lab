@@ -2,6 +2,8 @@
 
 [Project](../README.md) / [Documentation](README.md)
 
+Run a [multi-speed engine or brake study](phase90.md#90-parameter-search) from **Projects → Optimize**. The existing single-point tune remains in Analysis.
+
 The [EPA comparisons](phase80.md#79-reference-comparisons) add dynamometer and road-load examples with downloadable errors.
 
 Use [Projects → Validation](phase70.md#69-measurement-and-validation) to inspect model residuals and bootstrap intervals or export a JSON report.

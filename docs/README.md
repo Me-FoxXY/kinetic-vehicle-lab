@@ -6,6 +6,7 @@
 
 | I want to… | Guide |
 | --- | --- |
+| Compare fuel systems, charge an EV or optimize a setup | [Powertrain, dynamics and experiments](phase90.md) |
 | Pin tools, test a timing failure or compare EPA readings | [Refinements and reference checks](phase80.md) |
 | Build a vehicle, trace ECU signals or run a measurement check | [Vehicle dynamics and engineering projects](phase70.md) |
 | Explore the studio and engine transient models | [Studio and transient systems](phase60.md) |
@@ -27,11 +28,11 @@
 - **Dynamometer calibration** — [import eight synthetic V12 readings](analysis.md#try-a-calibration-file) and compare fit and check errors.
 - **Road testing** — [drive a course](vehicle.md#driving), then export the [wheel and road measurements](analysis.md#choosing-an-export).
 
-[Current checks](phase80.md#verification), [phase 70 checks](phase70.md#verification), [phase 60 checks](phase60.md#verification) and [phase 50 results](roadmap.md) include the tested browsers, performance results, reproduction steps and outstanding physical checks.
+[Current checks](phase90.md#verification), [phase 80 checks](phase80.md#verification), [phase 70 checks](phase70.md#verification), [phase 60 checks](phase60.md#verification) and [phase 50 results](roadmap.md) include the tested browsers, performance results, reproduction steps and outstanding physical checks.
 
 ## Phase index
 
-The guides group the first 80 development phases by topic. Use this table to find a phase by number.
+The guides group the first 90 development phases by topic. Use this table to find a phase by number.
 
 | Phase | Topic |
 | --- | --- |
@@ -115,3 +116,13 @@ The guides group the first 80 development phases by topic. Use this table to fin
 | 78 | [Road sound](phase80.md#78-road-sound) |
 | 79 | [Reference comparisons](phase80.md#79-reference-comparisons) |
 | 80 | [Release checks](phase80.md#80-release-checks) |
+| 81 | [Diesel injection](phase90.md#81-diesel-injection) |
+| 82 | [Motor torque and heat](phase90.md#82-motor-torque-and-heat) |
+| 83 | [Battery and charging](phase90.md#83-battery-and-charging) |
+| 84 | [Hybrid power split](phase90.md#84-hybrid-power-split) |
+| 85 | [Forced induction](phase90.md#85-forced-induction) |
+| 86 | [Exhaust catalyst](phase90.md#86-exhaust-catalyst) |
+| 87 | [Braking and stability](phase90.md#87-braking-and-stability) |
+| 88 | [Frame stress and fatigue](phase90.md#88-frame-stress-and-fatigue) |
+| 89 | [Motorcycle rider](phase90.md#89-motorcycle-rider) |
+| 90 | [Parameter search](phase90.md#90-parameter-search) |

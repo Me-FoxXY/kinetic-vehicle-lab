@@ -2,7 +2,9 @@
 
 [Project](../README.md) / [Documentation](README.md)
 
-The [release guide](phase80.md) traces the new gear batches, physics calculations, validation references and profiling workflow.
+The [phases 81–90 guide](phase90.md) covers the new state and experiments. The engine worker updates [fuel pressure and catalyst state](../src/physics/exhaust.js). Each vehicle owns a separate engine, [electrical state](../src/physics/traction.js) and [frame history](../src/physics/structure.js). Road snapshots supply both the articulated rider pose and the dashboard. The [optimizer](../src/physics/optimize.js) runs in the same worker entry point as validation. Closing Projects or cancelling a search terminates that worker. Each candidate uses an independent copy.
+
+The [phase 80 guide](phase80.md) traces the new gear batches, physics calculations, validation references and profiling workflow.
 
 The vehicle worker integrates [advanced dynamics](../src/physics/dynamics.js). The [project editor](../src/project-center.js) uses [schema validation](../src/physics/projects.js), [virtual sensor and bus payloads](../src/physics/network.js) and a separate [validation worker](../src/physics/evidence-worker.js). The [production build](../vite.config.js) hashes the bundled files and emits an offline cache worker.
 
