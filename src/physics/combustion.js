@@ -145,13 +145,30 @@ export function prepareCombustion(
       ? 0
       : clamp((lambda - 0.45) / 0.22, 0, 1) *
         clamp((1.75 - lambda) / 0.4, 0, 1);
-  const ignitionQuality =
-    (diesel
-      ? p.misfireTest
-        ? 0
-        : clamp((compressedT - 530) / 140, 0, 1)
-      : (advance ? 1 : clamp(p.sparkEnergy / 30, 0, 1)) * mixtureStability) *
-    clamp(1 - p.residual / 45, 0.2, 1);
+  // Kernel survival proxy. A cold, diluted mixture and strain increase
+  // the required discharge energy. Independent of diesel autoignition.
+  const survival = dynamic && !diesel && !advance && fuel > 0;
+  const kernelThresholdmJ = survival
+    ? clamp(
+        (4 *
+          (800 / compressedT) ** 2 *
+          (1 + rms / 12) *
+          (1 + p.residual / 15)) /
+          Math.max(0.12, mixtureStability * vaporFraction),
+        2,
+        95,
+      )
+    : 0;
+  const kernelFailed =
+    survival && p.sparkEnergy * cycleFactor < kernelThresholdmJ;
+  const ignitionQuality = kernelFailed
+    ? 0
+    : (diesel
+        ? p.misfireTest
+          ? 0
+          : clamp((compressedT - 530) / 140, 0, 1)
+        : (advance ? 1 : clamp(p.sparkEnergy / 30, 0, 1)) * mixtureStability) *
+      clamp(1 - p.residual / 45, 0.2, 1);
   const completeness =
     actualAfr === null || (diesel ? autoAngle : sparkTime) < p.ivc
       ? 0
@@ -177,6 +194,15 @@ export function prepareCombustion(
     ((0.0003 + 0.00035 * (1 - ignitionQuality)) * delayCorrection * p.rpm * 6) /
     cycleFactor;
   const ignition = diesel ? autoAngle : sparkTime + delay;
+  // Scale a reference 86 mm chamber by the change in flame travel time.
+  const travel =
+    dynamic && !diesel && p.period === 720
+      ? clamp(
+          ((p.bore - 86) * 0.0005 * p.rpm * 6) / Math.max(propagation, 1),
+          -18,
+          24,
+        )
+      : 0;
   const duration = clamp(
     (p.burnDuration +
       p.rpm * 0.003 +
@@ -184,7 +210,8 @@ export function prepareCombustion(
         ? durationSeconds * p.rpm * 3
         : Math.abs((actualAfr ?? 14.7) - 14.7) * 2) +
       p.residual * 0.5) *
-      mixing,
+      mixing +
+      travel,
     15,
     Math.min(160, (p.evo ?? 510) - ignition),
   );
@@ -259,6 +286,9 @@ export function prepareCombustion(
     lambda,
     vaporFraction,
     ignitionQuality,
+    kernelFailed,
+    kernelThresholdmJ,
+    travel,
     completeness,
     ignition,
     duration,

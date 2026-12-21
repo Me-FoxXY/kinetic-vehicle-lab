@@ -466,7 +466,100 @@ export function coachwork(
   }
 
   box(bonnet, alloy, 0, 0.54, 2.068, 0.14, 0.035, 0.043);
+  // Cabin hardware stays attached to each independently hinged door.
+  for (const side of [-1, 1]) {
+    const door = side > 0 ? leftDoor : rightDoor;
+    box(door, graphite, side * 0.802, 0.48, 0, 0.053, 0.48, 1.38, 0.026);
+    box(door, stripe, side * 0.742, 0.53, 0.08, 0.12, 0.068, 0.57, 0.024);
+    box(door, alloy, side * 0.77, 0.66, 0.23, 0.018, 0.026, 0.156);
+    for (let j = -3; j <= 3; j++)
+      box(
+        door,
+        rubber,
+        side * 0.773,
+        0.38 + j * 0.015,
+        0.48,
+        0.009,
+        0.009,
+        0.17 - j * j * 0.006,
+      );
+    for (const x of [0.29, 0.43])
+      link(
+        shell,
+        alloy,
+        0.012,
+        vec(x * side, 0.81, -0.44),
+        vec(x * side, 1.02, -0.48),
+      );
+    box(shell, stripe, side * 0.36, 1.025, -0.48, 0.248, 0.19, 0.108, 0.047);
+  }
+  for (let j = 0; j < 3; j++) {
+    const x = 0.24 + 0.117 * j;
+    link(shell, alloy, 0.011, vec(x, 0.55, 0.64), vec(x, 0.41, 0.53));
+    box(shell, rubber, x, 0.41, 0.52, 0.072, 0.078, 0.026).rotation.x = 0.45;
+  }
   batchRigid(shell);
+  const luggage = group(shell),
+    utility = group(shell),
+    aero = group(shell);
+  luggage.name = "Extended cabin";
+  utility.name = "Utility rails";
+  aero.name = "Splitter and diffuser";
+  box(luggage, paint, 0, 1.265, -1.077, 1.35, 0.075, 1.09, 0.034).rotation.x =
+    -0.07;
+  box(luggage, glass, 0, 1.017, -1.76, 1.38, 0.476, 0.026).rotation.x = 0.64;
+  for (const side of [-1, 1]) {
+    box(
+      luggage,
+      glass,
+      side * 0.737,
+      1.017,
+      -1.19,
+      0.018,
+      0.406,
+      0.872,
+    ).rotation.z = side * 0.28;
+    link(
+      luggage,
+      paint,
+      0.064,
+      vec(side * 0.72, 0.814, -1.92),
+      vec(side * 0.633, 1.226, -1.59),
+    );
+    link(
+      utility,
+      alloy,
+      0.022,
+      vec(0.56 * side, 1.306, -1.45),
+      vec(0.56 * side, 1.358, 0.093),
+    );
+    for (const z of [-1.377, -0.08])
+      box(utility, graphite, side * 0.56, 1.307, z, 0.073, 0.094, 0.118);
+    box(utility, graphite, side * 0.929, 0.18, 0, 0.156, 0.064, 1.69);
+    box(aero, stripe, side * 0.911, 0.202, 0, 0.125, 0.086, 1.772);
+  }
+  box(aero, stripe, 0, 0.164, 2.06, 1.84, 0.044, 0.417, 0.019);
+  for (let i = -3; i <= 3; i++)
+    box(
+      aero,
+      graphite,
+      i * 0.191,
+      0.159,
+      -1.975,
+      0.022,
+      0.137,
+      0.476,
+    ).rotation.x = 0.22;
+  for (const part of [luggage, utility, aero]) batchRigid(part);
+  const colors = {
+    SUV: 0x366575,
+    Pickup: 0x50604a,
+    Hatchback: 0xe99a32,
+    "Sports sedan": 0x234f91,
+    Electric: 0xb7cfde,
+    Hybrid: 0x207b73,
+    Supercar: 0xef401a,
+  };
   const wing = box(shell, stripe, 0, 0.993, -1.84, 1.79, 0.052, 0.216, 0.021);
   function hinge(name, part, x, y, z) {
     batchRigid(part);
@@ -663,6 +756,10 @@ export function coachwork(
     leftPivot.rotation.y = -(s.panels?.left.angle ?? 0);
     rightPivot.rotation.y = s.panels?.right.angle ?? 0;
     hoodPivot.rotation.x = -(s.panels?.bonnet.angle ?? 0);
+    paint.color.setHex(colors[p.architecture] ?? 0x9d1733);
+    luggage.visible = ["Hatchback", "SUV"].includes(p.architecture);
+    utility.visible = p.architecture === "SUV";
+    aero.visible = p.architecture === "Supercar";
     bed.visible = p.architecture === "Pickup";
     wing.visible = ["Coupe", "Supercar", "Sports sedan"].includes(
       p.architecture,

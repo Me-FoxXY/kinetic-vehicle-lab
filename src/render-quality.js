@@ -24,8 +24,8 @@ export class FrameBudget {
     const fps = (this.frames * 1000) / this.elapsed;
     this.frames = this.elapsed = 0;
     if (this.mode === "auto") {
-      this.slow = fps < 32 ? this.slow + 1 : 0;
-      this.fast = fps > 53 ? this.fast + 1 : 0;
+      this.slow = fps < 43 ? this.slow + 1 : 0;
+      this.fast = fps > 56 ? this.fast + 1 : 0;
       if (this.slow >= 2 || this.fast >= 5) {
         this.ratio = Math.max(
           this.min,

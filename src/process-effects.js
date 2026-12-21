@@ -103,6 +103,7 @@ export function createCylinderEffects(parent, deck, bore, side = 1) {
   spray.frustumCulled = false;
   parent.add(spray);
   const transform = new THREE.Object3D();
+  const exhaustColor = new THREE.Color();
   const flowMeshes = ["intake", "exhaust"].map((type) => {
     const m = new THREE.InstancedMesh(
       new THREE.SphereGeometry(0.035, 6, 4),
@@ -187,8 +188,21 @@ export function createCylinderEffects(parent, deck, bore, side = 1) {
           transform.rotation.z = side * (flow === 0 ? -0.35 : 0.35);
           transform.scale.set(0.9 + Math.min(2, p.speed / 65), 0.7, 0.7);
           transform.updateMatrix();
+          if (flow === 1 && p.direction > 0) {
+            const warmth = THREE.MathUtils.clamp((p.gasK - 410) / 900, 0, 1);
+            mesh.setColorAt(
+              i,
+              exhaustColor.setRGB(
+                1,
+                0.25 + warmth * 0.75,
+                0.03 + warmth * 0.92,
+              ),
+            );
+          } else if (mesh.instanceColor)
+            mesh.setColorAt(i, exhaustColor.setRGB(1, 1, 1));
           mesh.setMatrixAt(i, transform.matrix);
         }
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
         mesh.instanceMatrix.needsUpdate = true;
       }
     },
@@ -304,7 +318,8 @@ export function createOilEffects(parent, length, rows = 12) {
         for (const p of v.drain)
           put(p.x * 20, p.y * 20 - 3 * explosion, p.z * 20, 0.88, 1.6);
         for (const p of v.splash)
-          if (p.active) put(p.x * 20, p.y * 20 - 1.5 * explosion, p.z * 20);
+          if (p.active)
+            put(p.x * 20, p.y * 20 - 1.5 * explosion, p.z * 20, v.splashScale);
         if (state.oil.galleryFlow > 1e-8)
           for (let i = 0; i < 24; i++) {
             const point = curve.getPoint(
@@ -320,7 +335,7 @@ export function createOilEffects(parent, length, rows = 12) {
             p.x * 20,
             p.y * 20 - 3 * explosion,
             p.z * 20,
-            1.4,
+            Math.max(0.38, p.radius * 1300),
             1 + Math.min(1.5, state.oil.pressure / 3e5),
           );
       drops.count = count;

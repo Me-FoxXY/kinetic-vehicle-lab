@@ -73,6 +73,7 @@ export function monitorPanel(labs, send, engineFrame, loadEngine) {
     `<aside id="monitor" class="glass" hidden>
  <div class="drawer-heading"><h2>Monitor</h2><button id="sound" aria-pressed="false">Sound off</button><button id="monitor-close" aria-label="Close monitor">✕</button></div>
  <div class="lab-row tape"><select id="render-quality" aria-label="Rendering quality"><option value="auto">Adaptive</option><option value="quality">High detail</option><option value="performance">Performance</option></select><small id="render-stats">Sampling frames…</small></div>
+ <div class="lab-row tape"><label for="sound-mix">Sound mix</label><select id="sound-mix"><option value="all">All sources</option><option value="engine">Engine & exhaust</option><option value="drive">Drivetrain</option><option value="tyres">Tyre contact</option></select></div>
  <div class="lab-kicker" id="monitor-mode"></div>
  <div id="codes"></div>
  <section id="health"><div class="lab-kicker">COMPONENT CONDITION</div><div id="health-bars"></div><div id="health-history"></div></section>
@@ -89,7 +90,7 @@ export function monitorPanel(labs, send, engineFrame, loadEngine) {
  <small id="profile-status" role="status">Saves engine and vehicle settings in this browser. Loading starts a fresh test.</small></section>
  </aside>`,
   );
-  const audio = engineAudio($("sound")),
+  const audio = engineAudio($("sound"), $("sound-mix")),
     panel = $("monitor"),
     key = "kinetic.setups.v1";
   let deadline,
@@ -153,7 +154,10 @@ export function monitorPanel(labs, send, engineFrame, loadEngine) {
             ["Rod fatigue", Math.max(...c.fatigue)],
           ]),
       ...(s.config.period === 720
-        ? [["Valve", Math.max(c.valve, s.config.valveLeak / 100)]]
+        ? [
+            ["Valve", Math.max(c.valve, s.config.valveLeak / 100)],
+            ["Timing drive", Math.max(c.chain, s.config.chainFault / 100)],
+          ]
         : []),
     ];
     $("health-bars").innerHTML = stats
@@ -360,7 +364,7 @@ export function monitorPanel(labs, send, engineFrame, loadEngine) {
     $("seek-record").value = i;
     read(frame);
     buttons();
-    audio(road ? frame.engine : frame, playing);
+    audio(road ? frame.engine : frame, playing, road ? frame : null);
   }
   function tick() {
     if (!playing) return;
@@ -446,7 +450,7 @@ export function monitorPanel(labs, send, engineFrame, loadEngine) {
       latest = s;
       road = isRoad;
       const now = performance.now();
-      audio(road ? s.engine : s, road ? s.playing : s.running);
+      audio(road ? s.engine : s, road ? s.playing : s.running, road ? s : null);
       if (
         !panel.hidden &&
         !recording &&

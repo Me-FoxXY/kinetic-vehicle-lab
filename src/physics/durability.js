@@ -82,6 +82,7 @@ export function newCondition(count) {
   return {
     fatigue: Array(count).fill(0),
     bearing: 0,
+    chain: 0,
     scuff: 0,
     valve: 0,
     failure: null,
@@ -140,6 +141,23 @@ export function advanceCondition(run, dt, oil, cooling, contact) {
     );
   }
   if (p.period === 720) {
+    // Accelerated fatigue for a weakened chain. Each cam revolution
+    // loads the drive against spring preload, lift and follower inertia.
+    const weakness = p.chainFault / 100;
+    if (weakness > 0) {
+      const springN = p.seatForce + (p.springRate * 9 * p.lift) / 100;
+      const inertiaN =
+        p.valveMass * 0.001 * 0.0045 * ((run.rpm * Math.PI) / 60) ** 2;
+      const severity = (springN + inertiaN) / 500;
+      c.chain = Math.min(
+        1,
+        Math.max(c.chain, weakness) +
+          (((dt * run.rpm) / 120) * weakness ** 4 * severity ** 3) / 180,
+      );
+      if (c.chain >= 0.7) recordEvent(run, "Timing drive fatigue");
+      if (c.chain >= 1)
+        return fail(run, "Timing drive", "Timing drive fracture");
+    }
     const impact = run.cycle.metrics.seatImpact;
     if (run.cycle.metrics.floatPeak > 1e-6) recordEvent(run, "Valve float");
     // Dissipated seating energy per cycle, above a nominal 1 m/s margin.
@@ -178,7 +196,10 @@ export function partCondition(r) {
     shaft = p.period === 1080 ? "Eccentric shaft" : "Crankshaft";
   const map = {
     [shaft + ":0"]: Math.max(c.bearing, r.wear, p.bearingFault / 100),
-    "Timing drive:0": Math.abs(p.timingSlip) / 60,
+    "Timing drive:0":
+      p.period === 720
+        ? Math.max(c.chain, p.chainFault / 100, Math.abs(p.timingSlip) / 60)
+        : 0,
     "Cylinder head:0": p.gasket / 100,
     "Rotor housing:0": p.ringWear / 100,
     "Rotor:0": p.ringWear / 100,

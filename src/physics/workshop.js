@@ -187,6 +187,7 @@ export function service(run, action) {
     "Cylinder block": { ringWear: severity },
     "Timing drive": {
       timingSlip: 0,
+      chainFault: severity,
       intakeAdvance: worn ? -12 : 0,
       exhaustAdvance: worn ? -12 : 0,
     },
@@ -210,6 +211,7 @@ export function service(run, action) {
     return "Fit rejected · less than 15 µm of hot clearance.";
   const c = run.condition;
   if (!worn) {
+    if (name === "Timing drive") c.chain = 0;
     if (name === "Valve") c.valve = 0;
     if (name === "Piston") c.scuff = 0;
     if (name === "Connecting rod") c.fatigue[id - 1] = 0;

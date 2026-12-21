@@ -231,7 +231,30 @@ export function navigation() {
     ["Oscilloscope", id("scope")],
     ["Saved setups", id("profiles")],
   ]);
-  const labels = ["All", "Engine", "Systems", "Vehicle", "Analysis", "Monitor"];
+  const stored = "kinetic.tools.v1";
+  let pins = [],
+    recent = [];
+  try {
+    const data = JSON.parse(localStorage.getItem(stored));
+    if (Array.isArray(data?.pins)) pins = data.pins;
+    if (Array.isArray(data?.recent)) recent = data.recent.slice(0, 6);
+  } catch {}
+  const remember = () => {
+    try {
+      localStorage.setItem(stored, JSON.stringify({ pins, recent }));
+    } catch {}
+  };
+  const actions = () => [...results.querySelectorAll(".find-action")];
+  const labels = [
+    "All",
+    "Pinned",
+    "Recent",
+    "Engine",
+    "Systems",
+    "Vehicle",
+    "Analysis",
+    "Monitor",
+  ];
   let group = "All",
     index = 0,
     entries = [];
@@ -247,6 +270,7 @@ export function navigation() {
       searchOnly = false,
     ) => {
       entries.push({
+        key: [category, title, desc].join("/"),
         category,
         title,
         desc,
@@ -479,7 +503,7 @@ export function navigation() {
     );
   }
   function mark() {
-    const buttons = [...results.querySelectorAll("button")];
+    const buttons = actions();
     buttons.forEach((b, i) => b.classList.toggle("chosen", i === index));
     buttons[index]?.scrollIntoView({ block: "nearest" });
   }
@@ -487,8 +511,14 @@ export function navigation() {
     const terms = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const selected = entries.filter(
       (e) =>
-        (group === "All" || group === e.category) &&
-        (!e.searchOnly || terms.length) &&
+        (group === "All" ||
+          group === e.category ||
+          (group === "Pinned" && pins.includes(e.key)) ||
+          (group === "Recent" && recent.includes(e.key))) &&
+        (!e.searchOnly ||
+          terms.length ||
+          pins.includes(e.key) ||
+          group === "Recent") &&
         terms.every((t) => e.text.includes(t)),
     );
     if (terms.length) {
@@ -502,11 +532,40 @@ export function navigation() {
         );
       selected.sort((a, b) => score(b) - score(a));
     }
+    if (!terms.length) {
+      // Keep pinned controls first, then tools for the current workspace.
+      const rank = (e) =>
+        group === "Recent"
+          ? recent.indexOf(e.key)
+          : pins.includes(e.key)
+            ? -1
+            : Number(e.lab !== current());
+      selected.sort((a, b) => rank(a) - rank(b));
+    }
     const locked = tab("vehicle").disabled;
     results.replaceChildren();
     for (const entry of selected) {
       const b = document.createElement("button");
       const off = locked && entry.lab !== "engine";
+      const row = document.createElement("div");
+      const star = document.createElement("button");
+      const pinned = pins.includes(entry.key);
+      star.className = "find-pin";
+      star.textContent = pinned ? "★" : "☆";
+      star.title = (pinned ? "Unpin " : "Pin ") + entry.title;
+      star.setAttribute("aria-label", star.title);
+      star.setAttribute("aria-pressed", String(pinned));
+      star.onclick = () => {
+        pins = pinned
+          ? pins.filter((k) => k !== entry.key)
+          : [...pins, entry.key];
+        remember();
+        const y = results.scrollTop;
+        render();
+        results.scrollTop = y;
+        input.focus();
+      };
+      b.className = "find-action";
       b.disabled = off;
       b.innerHTML = "<span></span><small></small><i>↗</i>";
       b.firstChild.textContent = entry.title;
@@ -514,19 +573,30 @@ export function navigation() {
         ? "Reassemble engine first"
         : entry.desc;
       b.onclick = () => {
+        recent = [entry.key, ...recent.filter((k) => k !== entry.key)].slice(
+          0,
+          6,
+        );
+        remember();
         dialog.close();
         closeDrawers();
         focus(false);
         if (current() !== entry.lab) tab(entry.lab).click();
         if (current() === entry.lab) entry.run();
       };
-      results.append(b);
+      row.append(star, b);
+      results.append(row);
     }
     if (!selected.length)
-      results.textContent = "No matches. Try another term or choose All.";
+      results.textContent =
+        !terms.length && group === "Pinned"
+          ? "Select a star beside any tool to pin it here."
+          : !terms.length && group === "Recent"
+            ? "Open a tool in Explore to see it here."
+            : "No matches. Try another term or choose All.";
     id("find-count").textContent = selected.length + " results";
     results.scrollTop = 0;
-    index = [...results.children].findIndex((e) => !e.disabled);
+    index = actions().findIndex((e) => !e.disabled);
     mark();
   }
   function filter(name) {
@@ -556,14 +626,15 @@ export function navigation() {
   input.onkeydown = (e) => {
     if (e.key === "Enter") {
       e.preventDefault();
-      results.children[index]?.click();
+      actions()[index]?.click();
     }
     if (["ArrowDown", "ArrowUp"].includes(e.key) && index >= 0) {
       e.preventDefault();
-      const n = results.children.length;
+      const buttons = actions(),
+        n = buttons.length;
       do {
         index = (index + (e.key === "ArrowUp" ? -1 : 1) + n) % n;
-      } while (results.children[index].disabled);
+      } while (buttons[index].disabled);
       mark();
     }
   };

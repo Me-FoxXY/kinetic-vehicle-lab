@@ -2,6 +2,8 @@
 
 [Project](../README.md) / [Documentation](README.md)
 
+The [EPA comparisons](phase80.md#79-reference-comparisons) add dynamometer and road-load examples with downloadable errors.
+
 Use [Projects → Validation](phase70.md#69-measurement-and-validation) to inspect model residuals and bootstrap intervals or export a JSON report.
 
 Use **Dyno** to compare steady points, **Analysis** to run controlled studies and **Monitor** to record an interactive session. A road CSV follows simulated time. A monitor recording follows wall time.

@@ -2,6 +2,8 @@
 
 [Project](../README.md) / [Documentation](README.md)
 
+Visit [Explore and shortcuts](phase80.md#72-explore-and-shortcuts) for pinning and history, [Road sound](phase80.md#78-road-sound) for source selection and [Timing drive failure](phase80.md#77-timing-drive-failure) for a repair exercise.
+
 **Projects** opens the [builder, diagnostics and validation tools](phase70.md#67-projects-and-vehicle-builder). On compact screens, find it in Explore. The [precision workshop](phase70.md#66-precision-assembly) adds joint checks and a full strip command.
 
 Start in **Engine**. The default warm V12 runs under a speed governor at 1,800 RPM. The time scale starts at 0.02×, so one simulated second takes about 50 seconds of wall time.

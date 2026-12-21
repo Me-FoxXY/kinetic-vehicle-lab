@@ -22,6 +22,7 @@ export const equipment = {
   journalDiameter: 50,
   bearingSpan: 106,
   timingSlip: 0,
+  chainFault: 0,
   valveLeak: 0,
 
   induction: "natural",
@@ -68,6 +69,7 @@ export const equipmentLimits = {
   journalDiameter: [32, 65],
   bearingSpan: [70, 160],
   timingSlip: [-60, 60],
+  chainFault: [0, 100],
   valveLeak: [0, 100],
 
   boostTarget: [0, 140],
@@ -276,6 +278,8 @@ export function diagnostics(s) {
   if (s.condition.failure) add("SIM15", s.condition.failure.reason);
   if (s.oil.cavitation > 0.05) add("SIM11", "Oil pump suction limit");
   if (s.cooling.cavitation > 0.05) add("SIM12", "Coolant cavitation");
+  if (p.period === 720 && (s.condition.chain > 0.7 || p.chainFault >= 70))
+    add("SIM24", s.condition.chain >= 1 ? "Timing drive broken" : "Timing drive fatigue");
   if (p.period === 720 && p.timingSlip) add("SIM13", "Timing drive slipped");
   if (p.period === 720 && (p.valveLeak || s.condition.valve > 0))
     add("SIM14", "Valve damage");

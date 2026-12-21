@@ -2,6 +2,8 @@
 
 [Project](../README.md) / [Documentation](README.md)
 
+See [transient coefficients](phase80.md#76-transient-combustion) and [EPA data sources and transformations](phase80.md#79-reference-comparisons) for the new reference workflows.
+
 The [phase 69 guide](phase70.md#69-measurement-and-validation) records the engine curve and historical stopping-distance provenance and describes the limitations of each check.
 
 These links provide background for the approximations. The [engine model](engine.md) and [vehicle guide](vehicle.md) describe the equations and limits implemented here. The [calibration guide](analysis.md#torque-calibration) distinguishes fitting points from check points.
