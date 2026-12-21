@@ -2302,12 +2302,16 @@ export function createScene(container, onSelect = () => {}) {
     }
     // A road shadow depends on the vehicle pose, not camera orbit or wheel spin.
     const roadShadow = roadMode && roadView !== "Cockpit";
+    const distant =
+      roadMode === "vehicle" && camera.position.distanceTo(orbit.target) > 28;
     if (
       now - lastShadow >=
         (economical
           ? 80
           : roadShadow
-            ? 40
+            ? distant
+              ? 67
+              : 40
             : budget.mode === "quality"
               ? 0
               : 32) ||
@@ -2440,6 +2444,7 @@ export function createScene(container, onSelect = () => {}) {
             : "Drivetrain"
           : s.p.view;
       const changed = roadMode !== mode || roadView !== nextView;
+      if (changed || resetCamera) lastShadow = -Infinity;
       roadView = nextView;
       roadMode = mode;
       rig ??= roadScene(scene);
@@ -2449,7 +2454,12 @@ export function createScene(container, onSelect = () => {}) {
         mode === "vehicle" &&
         ["Body", "Chase", "Cockpit"].includes(nextView) &&
         !(nextView === "Body" && s.panels?.bonnet.angle > 0.015);
-      if (!exterior || changed) this.update(s.engine);
+      // Hidden engine assemblies do not need piston, valve or fluid transforms.
+      const showEngine =
+        !exterior &&
+        s.p.propulsion !== "Electric" &&
+        (mode === "drivetrain" || s.p.architecture !== "Motorcycle");
+      if (showEngine || changed) this.update(s.engine);
       else needsFrame = true;
       if (root.parent !== rig.body) {
         rig.body.add(root);
@@ -2458,10 +2468,7 @@ export function createScene(container, onSelect = () => {}) {
         interior(false);
       }
       const detail = mode === "drivetrain";
-      root.visible =
-        !exterior &&
-        s.p.propulsion !== "Electric" &&
-        (detail || s.p.architecture !== "Motorcycle");
+      root.visible = showEngine;
       root.position.y = 0.42 + (!detail && s.p.view === "Exploded" ? 0.38 : 0);
       rig.update(s, detail);
       const cockpit = roadView === "Cockpit",

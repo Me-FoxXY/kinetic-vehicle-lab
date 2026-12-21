@@ -1,5 +1,6 @@
 import { EngineRun } from "./runtime.js";
-let held = false;
+let held = false,
+  awaitingFrame = false;
 let run = new EngineRun(),
   selected = 1,
   running = true,
@@ -10,6 +11,9 @@ let run = new EngineRun(),
   published;
 onmessage = ({ data: { type, value } }) => {
   switch (type) {
+    case "presented":
+      awaitingFrame = false;
+      return;
     case "lessonHold":
       held = value;
       last = performance.now();
@@ -82,9 +86,16 @@ setInterval(() => {
     elapsed = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (held || (!running && !dirty)) return;
-  dirty = false;
   if (running) run.advance(elapsed * scale);
   if (run.stopped) running = false;
+  // A busy renderer can skip a snapshot, never an integration step. Keep
+  // the final paused frame dirty until the canvas accepts the last update.
+  if (awaitingFrame) {
+    dirty = true;
+    return;
+  }
+  dirty = false;
+  awaitingFrame = true;
   const map = run.maps[selected - 1];
   if (showCurve && published !== map) {
     postMessage({ type: "curve", samples: run.stopped ? [] : map.samples });
