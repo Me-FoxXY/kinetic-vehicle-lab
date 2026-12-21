@@ -639,17 +639,77 @@ export function roadScene(scene) {
       0.321,
     );
     head.scale.set(0.91, 1, 1.11);
-    box(rider, dark, 0, 0.498, 0.405, 0.268, 0.114, 0.192, 0.055);
-    box(rider, red, 0, 0.597, 0.325, 0.061, 0.088, 0.21, 0.03);
+    const visor = solid(
+      rider,
+      new T.SphereGeometry(0.161, 24, 9, 0.26, Math.PI - 0.52, 1.14, 0.72),
+      mat(0x142638, 0.66, 0.17),
+      0,
+      0.485,
+      0.321,
+    );
+    visor.scale.copy(head.scale);
+    box(rider, shell, 0, 0.409, 0.41, 0.201, 0.092, 0.142, 0.04);
+    box(rider, dark, 0, 0.413, 0.48, 0.094, 0.022, 0.012);
+    for (const side of [-1, 1]) {
+      const stripe = solid(
+        rider,
+        new T.SphereGeometry(
+          0.156,
+          5,
+          24,
+          side > 0 ? 3.03 : -0.11,
+          0.22,
+          0,
+          1.13,
+        ),
+        red,
+        0,
+        0.485,
+        0.321,
+      );
+      stripe.scale.copy(head.scale);
+      solid(
+        rider,
+        new T.SphereGeometry(0.084, 12, 10),
+        jacket,
+        side * 0.174,
+        0.311,
+        0.202,
+      );
+      solid(
+        rider,
+        new T.SphereGeometry(0.081, 12, 10),
+        red,
+        side * 0.179,
+        0.329,
+        0.208,
+      );
+    }
+    box(rider, rubber, 0, -0.008, 0, 0.34, 0.167, 0.269, 0.075);
     batchRigid(rider);
     const limbs = [];
     for (const side of [-1, 1]) {
       const knee = V(side * 0.221, 0.695, 0.088);
+      solid(
+        bike,
+        new T.SphereGeometry(0.097, 14, 10),
+        jacket,
+        ...knee.toArray(),
+      );
+      solid(
+        bike,
+        new T.SphereGeometry(0.061, 14, 10),
+        rubber,
+        side * 0.285,
+        0.689,
+        0.104,
+      );
       link(bike, jacket, 0.077, knee, V(side * 0.198, 0.355, -0.232));
       box(bike, rubber, side * 0.198, 0.35, -0.155, 0.123, 0.118, 0.282, 0.052);
       const thigh = link(bike, jacket, 0.096, knee, knee);
       const arm = link(bike, jacket, 0.069, knee, knee);
       const sleeve = link(bike, rubber, 0.054, knee, knee);
+      const pad = solid(bike, new T.SphereGeometry(0.07, 12, 9), rubber);
       solid(
         bars,
         new T.SphereGeometry(0.057, 10, 8),
@@ -667,6 +727,7 @@ export function roadScene(scene) {
           .applyQuaternion(bars.quaternion)
           .add(bars.position);
         thigh(knee, V(side * 0.104 + shift * 0.45, 0.929, -0.29));
+        pad.position.copy(elbow);
         arm(shoulder, elbow);
         sleeve(elbow, hand);
       });

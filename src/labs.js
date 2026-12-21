@@ -979,6 +979,8 @@ export function setupLabs(
               "Wh",
             ) +
             row("Throughput", f(pack.throughputAh, 3), "Ah") +
+            row("Equivalent cycles", f(pack.cycles, 5)) +
+            row("Ageing loss", f(pack.ageWh, 5), "Wh") +
             row("Electric share", f(pack.electricShare * 100), "%") +
             row("Motor current", f(pack.motorCurrent), "A") +
             row("Back EMF", f(pack.emf), "V") +

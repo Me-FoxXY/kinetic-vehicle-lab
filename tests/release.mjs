@@ -52,6 +52,8 @@ try {
   await click("#settings-close");
   await click("#data-toggle");
   await waitText("#telemetry", "Needle lift");
+  await waitText("#telemetry", "Catalyst temperature");
+  await waitText("#telemetry", "Tailpipe CO");
   await waitText("#telemetry", "Wall heat flux");
   await waitText("#telemetry", "Fan / air speed");
   await click("#data-close");
@@ -76,6 +78,10 @@ try {
   await click("#panel-controls summary");
   await select("#option-propulsion", "Electric");
   await get("#option-abs").check();
+  await click("#power-state summary");
+  await waitText("#power-values", "Cell range");
+  await waitText("#power-values", "Back EMF");
+  await click("#power-state summary");
   await click("#brake-bay summary");
   for (const [part, action, message] of [
     ["Wheel", "Remove", "Wheel removed"],
@@ -263,6 +269,18 @@ try {
   await waitText("#model-values", "Downforce");
   assert.equal(await get("#option-dynamics").inputValue(), "Advanced");
   await click("#close-road");
+  await click("#projects");
+  await select("#design-type", { label: "Motorcycle" });
+  await click("#apply-design");
+  await page.waitForFunction(
+    () => document.querySelector("#family").value === "I4",
+  );
+  await click("button[data-lab=vehicle]");
+  await click("#road-setup");
+  if (!(await get("#load-state").evaluate((e) => e.open)))
+    await click("#load-state summary");
+  await waitText("#load-values", "Rider shift");
+  assert.ok(await get("#road-riderShift").isEnabled());
   await page.context().setOffline(true);
   await page.reload();
   await get(".labs button:enabled").first().waitFor();

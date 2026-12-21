@@ -7,22 +7,17 @@ Start with the [architecture guide](docs/architecture.md) and [model limits](doc
 | Branch | Purpose |
 | --- | --- |
 | `main` | Integrated builds that pass the release checks |
-| `codex/studio-51-55` | Interface, materials, engine detail, vehicle body and renderer |
-| `codex/engine-56-60` | Combustion, injection, oil, cooling and turbo dynamics |
-| `codex/release-60` | Integration, end-to-end tests, documentation and release packaging |
-| `codex/dynamics-61-65` | Advanced drivetrain, tyre, steering, aerodynamic and contact models |
-| `codex/platform-66-70` | Workshop, builder, diagnostics, validation and offline work based on the dynamics branch |
-| `codex/release-70` | Release candidate integration, documentation and benchmark evidence |
-| `codex/studio-71-75` | Renderer, navigation, mechanical detail and fluid displays |
-| `codex/engineering-76-79` | Transient physics, failures, road audio and published references |
-| `codex/release-80` | Integrated browser checks, release packaging and performance measurements |
+| `feature/powertrain-81-86` | Diesel hydraulics, electric drive, battery, hybrid, induction and exhaust |
+| `feature/dynamics-87-89` | Braking controls, frame diagnostics and rider dynamics |
+| `feature/experiments-90` | Parameter studies and worker integration |
+| `release/phase-90` | Combined release tests, documentation and packaging |
 
 These topic branches preserve the development history. Start new work from the latest `main`. Use a short descriptive branch name and open a pull request with the [review template](.github/PULL_REQUEST_TEMPLATE.md). For a multi-branch release, merge the topics into an integration branch and run the complete suite on that branch before merging into `main`. Use annotated version tags for published milestones.
 
 ```sh
 git switch main
 git pull --ff-only
-git switch -c codex/describe-the-change
+git switch -c feature/describe-the-change
 npm ci
 npm run dev
 ```

@@ -177,7 +177,8 @@ const settingGroups = [
   ],
   ["Valve springs", "springRate valveMass seatForce springDamping"],
   ["Geometry", "bore stroke rod journalDiameter bearingSpan"],
-  ["Boost & valve lift", "boostTarget wastegate intercooler lift catAge"],
+  ["Boost & valve lift", "boostTarget wastegate intercooler lift"],
+  ["Exhaust catalyst", "catAge"],
   ["ECU maps", "fuelLow fuelMid fuelHigh advanceLow advanceMid advanceHigh"],
   ["Electrical system", "electrical alternator"],
   [
@@ -1196,6 +1197,8 @@ function updateUI() {
         ]
       : []),
     ["Catalyst temperature", fmt(s.catalyst.temperature - 273.15) + " °C"],
+    ["Stored oxygen", fmt(s.catalyst.oxygen, 3) + " g"],
+    ["Oxidation heat", fmt(s.catalyst.reactionW ?? 0, 1) + " W"],
     ["CO conversion", fmt((s.catalyst.conversion ?? 0) * 100, 1) + "%"],
     [
       "Tailpipe CO / HC",
@@ -1387,7 +1390,7 @@ function updateUI() {
   ];
   const query = $("metric-query").value.toLowerCase().trim();
   const filter = {
-    burn: /catalyst|tailpipe|rail|shot|blower|burn|core|airborne|droplet|knock|heat|ignition|fuel|vapor|inject|CA50|spark|flame|AFR|charge|gas|CO₂|CO \/|Thermal NO|cylinder pressure/i,
+    burn: /stored oxygen|oxidation heat|catalyst|tailpipe|rail|shot|blower|burn|core|airborne|droplet|knock|heat|ignition|fuel|vapor|inject|CA50|spark|flame|AFR|charge|gas|CO₂|CO \/|Thermal NO|cylinder pressure/i,
     loads:
       /crank|piston|valve|rod|bearing|journal|shaft|torque|inertia|fatigue|damage|roll|friction/i,
     fluids:
