@@ -7,6 +7,10 @@ Start with the [architecture guide](docs/architecture.md) and [model limits](doc
 | Branch | Purpose |
 | --- | --- |
 | `main` | Integrated builds that pass the release checks |
+| `feature/engineering-91-95` | Reference calibration, engine, electrical, inspection and road calculations |
+| `feature/learning-96-98` | Practice worker, lessons, workshop, reporting and project recovery |
+| `feature/performance-99` | Renderer scheduling and worker frame limits |
+| `release/phase-100` | Verification, documentation and packaging |
 | `feature/powertrain-81-86` | Diesel hydraulics, electric drive, battery, hybrid, induction and exhaust |
 | `feature/dynamics-87-89` | Braking controls, frame diagnostics and rider dynamics |
 | `feature/experiments-90` | Parameter studies and worker integration |
@@ -23,6 +27,8 @@ npm run dev
 ```
 
 ## Before review
+
+For practice changes, run `npm run test:learn` after the build and follow the [lesson authoring guide](docs/learn.md#adding-a-lesson). Use `npm run test:soak` when changing the electrical energy ledger. Record the acceptance evidence and limitations in the [release guide](docs/phase100.md).
 
 - Keep time integration, units, faults and control decisions in the simulation modules. Three.js should consume snapshots. A paused worker must leave physical quantities unchanged when the camera moves.
 - For a solver change, describe the operating range and the assumptions. Add tests for a nominal point, an edge case and a meaningful conservation or response check. Compare against the baseline with identical inputs.

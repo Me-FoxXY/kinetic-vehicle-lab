@@ -6,6 +6,10 @@
 
 | I want to… | Guide |
 | --- | --- |
+| Use the interactive lessons and quizzes | [Learn workspace](learn.md) |
+| Check the latest release and remaining gaps | [Phase 100](phase100.md) and [coverage review](coverage.md) |
+| Follow a first experiment and understand the calculation | [One cylinder, two speeds](first-experiment.md) |
+| Review proposed lessons, unfinished work and release checks | [Plan for phases 91–100](plan-91-100.md) |
 | Compare fuel systems, charge an EV or optimize a setup | [Powertrain, dynamics and experiments](phase90.md) |
 | Pin tools, test a timing failure or compare EPA readings | [Refinements and reference checks](phase80.md) |
 | Build a vehicle, trace ECU signals or run a measurement check | [Vehicle dynamics and engineering projects](phase70.md) |
@@ -28,11 +32,11 @@
 - **Dynamometer calibration** — [import eight synthetic V12 readings](analysis.md#try-a-calibration-file) and compare fit and check errors.
 - **Road testing** — [drive a course](vehicle.md#driving), then export the [wheel and road measurements](analysis.md#choosing-an-export).
 
-[Current checks](phase90.md#verification), [phase 80 checks](phase80.md#verification), [phase 70 checks](phase70.md#verification), [phase 60 checks](phase60.md#verification) and [phase 50 results](roadmap.md) include the tested browsers, performance results, reproduction steps and outstanding physical checks.
+[Current checks](phase100.md#verification), [phase 90 checks](phase90.md#verification), [phase 80 checks](phase80.md#verification), [phase 70 checks](phase70.md#verification), [phase 60 checks](phase60.md#verification) and [phase 50 results](roadmap.md) include the tested browsers, performance results, reproduction steps and outstanding physical checks.
 
 ## Phase index
 
-The guides group the first 90 development phases by topic. Use this table to find a phase by number.
+The guides group the first 100 development phases by topic. Use this table to find a phase by number.
 
 | Phase | Topic |
 | --- | --- |
@@ -126,3 +130,13 @@ The guides group the first 90 development phases by topic. Use this table to fin
 | 88 | [Frame stress and fatigue](phase90.md#88-frame-stress-and-fatigue) |
 | 89 | [Motorcycle rider](phase90.md#89-motorcycle-rider) |
 | 90 | [Parameter search](phase90.md#90-parameter-search) |
+| 91 | [High-load calibration](phase100.md#91-high-load-calibration) |
+| 92 | [Mixture preparation](phase100.md#92-mixture-preparation) |
+| 93 | [Electrical and thermal faults](phase100.md#93-electrical-and-thermal-faults) |
+| 94 | [Inspection and comparison](phase100.md#94-inspection-and-comparison) |
+| 95 | [Environment and handling](phase100.md#95-environment-and-handling) |
+| 96 | [Interactive lessons](phase100.md#96-interactive-lessons) |
+| 97 | [Workshop and recovery](phase100.md#97-workshop-and-recovery) |
+| 98 | [Reports and vibration](phase100.md#98-reports-and-vibration) |
+| 99 | [Performance and endurance](phase100.md#99-performance-and-endurance) |
+| 100 | [Release decision](phase100.md#100-release-decision) |

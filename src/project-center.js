@@ -428,7 +428,7 @@ export function projectCenter(labs, state, load, send) {
         ...result,
         engine: data.seed.config,
         vehicle: data.road,
-        version: "1.0.0-rc.3",
+        version: "1.0.0-rc.4",
       };
       renderPlot(report);
       if (report.reference === "energy") {
@@ -509,7 +509,7 @@ export function projectCenter(labs, state, load, send) {
         limit: $("study-limit").valueAsNumber,
       },
       (result) => {
-        study = { ...result, draft, version: "1.0.0-rc.3" };
+        study = { ...result, draft, version: "1.0.0-rc.4" };
         const { best, baseline, rows } = study;
         const unit = stop ? "m" : goal === "torque" ? "N·m" : "%";
         const gain = best

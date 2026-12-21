@@ -2,6 +2,8 @@
 
 [Project](../README.md) / [Documentation](README.md)
 
+See the [energy calibration](phase100.md#91-high-load-calibration) for a second analysis of the existing EPA series and the [evidence review](coverage.md) for unresolved measurement needs.
+
 See [powertrain and chassis assumptions](phase90.md) for the motor, pack, catalyst, rider and frame models.
 
 See [transient coefficients](phase80.md#76-transient-combustion) and [EPA data sources and transformations](phase80.md#79-reference-comparisons) for the new reference workflows.

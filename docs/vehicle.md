@@ -2,6 +2,8 @@
 
 [Project](../README.md) / [Documentation](README.md)
 
+See [site elevation and handling](phase100.md#95-environment-and-handling) for air density, CSV channels and controlled road comparisons.
+
 See [body changes](phase80.md#74-body-and-chassis) and [road sound](phase80.md#78-road-sound) for the latest vehicle controls.
 
 These sections cover the baseline model. See [Advanced dynamics](phase70.md#61-gearbox-and-converter) for converter behaviour, wheel loads, steering response, wind and test routes.

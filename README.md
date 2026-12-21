@@ -4,11 +4,11 @@
 
 # Kinetic Vehicle Lab
 
-[**v1.0.0-rc.3**](docs/phase90.md) · [Simulator checks](https://github.com/Me-FoxXY/kinetic-vehicle-lab/actions/workflows/checks.yml) · [Branches](https://github.com/Me-FoxXY/kinetic-vehicle-lab/branches) · [Contributing](CONTRIBUTING.md)
+[**v1.0.0-rc.4**](docs/phase100.md) · [Simulator checks](https://github.com/Me-FoxXY/kinetic-vehicle-lab/actions/workflows/checks.yml) · [Branches](https://github.com/Me-FoxXY/kinetic-vehicle-lab/branches) · [Contributing](CONTRIBUTING.md)
 
 Inspect a firing engine, measure its output on a dynamometer and drive the resulting powertrain in a browser. Choose from **21 engine configurations** and follow the energy from fuel injection and ignition to wheel torque and vehicle motion.
 
-[Quick start](#quick-start) · [User guide](docs/user-guide.md) · [Engineering models](docs/engine.md) · [All documentation](docs/README.md)
+[Quick start](#quick-start) · [Interactive lessons](docs/learn.md) · [User guide](docs/user-guide.md) · [Engineering models](docs/engine.md) · [All documentation](docs/README.md)
 
 ![Kinetic Vehicle Lab showing the V12 in the dark 3D studio with live instruments](docs/studio.png)
 
@@ -27,6 +27,21 @@ Open the local address printed by Vite. Keep the terminal open and press **Ctrl+
 
 On Windows, you can double-click **Start Simulator.cmd** after cloning. It installs dependencies if Vite is missing and opens the simulator. See [setup and troubleshooting](docs/setup.md) for mobile access, production builds and browser issues.
 
+## Learn by doing
+
+Open **Learn** or search for it in **Explore**. Start with **One cylinder, two speeds**. Set 1,800 and 3,600 rpm at the same crank angle. Compare the velocity and acceleration readings, play the cycle and answer the question. **Repeat in the simulator** shows where to find the same controls in your own project.
+
+![Guided V12 experiment with a calculated pressure trace, comparison and quiz](docs/learn.png)
+
+The [25 guided experiments](docs/learn.md) run on separate setups. Inspect a valve, diagnose a tripped fuse, repair a misfire, replay braking on wet asphalt or compare an engine estimate with measured torque. Each lesson includes a worked explanation, a source-code path, local checkpoints and a downloadable report.
+
+## Phases 91–100
+
+- Compare engine cycles with a pinned pressure–volume loop or crank-angle trace. Inspect shaft orders, accessory circuit current and fuse heating.
+- Change fuel volatility and humidity. Vary site elevation in Vehicle setup to see how air density affects drag and intake pressure.
+- Recover a valid Builder draft after a reload. Export simulator service records and save practice results as JSON or print them to PDF.
+- Review the [new calibration and release checks](docs/phase100.md) and [coverage of the first 90 phases](docs/coverage.md). The high-load correction is confined to a reference report. Physical-device and independent accuracy checks remain open.
+
 ## First experiment
 
 1. In **Engine**, leave the warm V12 at 1,800 RPM. Playback starts at 0.02× so you can follow a single cycle.
@@ -34,7 +49,7 @@ On Windows, you can double-click **Start Simulator.cmd** after cloning. It insta
 3. Choose **Burn** on the [combustion timeline](docs/user-guide.md#combustion-timeline) to pause at 50% burn progress. Drag across the 720° cycle to compare injection, spark, combustion and exhaust.
 4. Open **Engineering data**. Compare the crank angles of peak heat release and peak cylinder pressure. Export the cylinder cycle as CSV to inspect the samples.
 
-## New in phases 81–90
+## Phases 81–90
 
 Try **Projects → Builder → Sports sedan**, then **Optimize → Run search**. The simulator tests ignition timing and mixture at three speeds, lists rejected candidates and lets you copy a result back to the draft. You can also minimize stopping distance or try the diesel pickup. [Follow the experiment](docs/phase90.md#90-parameter-search).
 
@@ -137,7 +152,9 @@ See [engine fidelity and limits](docs/engine.md), [vehicle dynamics](docs/vehicl
 | `npm test` | Run the Node.js test suite. |
 | `npm run test:ui` | Exercise the interface in installed Chrome or [configure Edge](docs/setup.md#browser-tests). |
 | `npm run test:release` | Build the app and exercise dashboards, transient physics, panels, driving, brake service, replay, saved runs, project files, diagnostics, validation and offline reloads. |
+| `npm run test:learn` | Exercise the built lessons, playback, recovery and offline workflow. Run after a build. |
+| `npm run test:soak` | Integrate one simulated hour of repeated electric driving and braking. |
 | `npm run build` | Generate the static app in `dist/`. |
 | `npm run preview` | Serve the current build locally. |
 
-[Release checks and browser results](docs/phase90.md#verification) · [Developer guide](docs/architecture.md) · [Documentation and phase index](docs/README.md) · [Engineering references](docs/references.md)
+[Release checks and browser results](docs/phase100.md#verification) · [Developer guide](docs/architecture.md) · [Documentation and phase index](docs/README.md) · [Engineering references](docs/references.md)

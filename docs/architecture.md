@@ -2,6 +2,8 @@
 
 [Project](../README.md) / [Documentation](README.md)
 
+The [practice worker](../src/physics/practice-worker.js) owns isolated [experiments](../src/physics/practice.js). The [lesson view](../src/learn.js) displays snapshots and stored frames from that worker. The normal workers suspend their clocks while practice is open. The engine publishes at most one unacknowledged frame. See [adding a lesson](learn.md#adding-a-lesson).
+
 The [phases 81–90 guide](phase90.md) covers the new state and experiments. The engine worker updates [fuel pressure and catalyst state](../src/physics/exhaust.js). Each vehicle owns a separate engine, [electrical state](../src/physics/traction.js) and [frame history](../src/physics/structure.js). Road snapshots supply both the articulated rider pose and the dashboard. The [optimizer](../src/physics/optimize.js) runs in the same worker entry point as validation. Closing Projects or cancelling a search terminates that worker. Each candidate uses an independent copy.
 
 The [phase 80 guide](phase80.md) traces the new gear batches, physics calculations, validation references and profiling workflow.
