@@ -253,8 +253,20 @@ try {
   );
   await click('[data-project="3"]');
   await select("#study-goal", "2");
-  await click("#run-study");
-  await click("#cancel-study");
+  // Cancel in the same browser task as the start so even a fast worker
+  // cannot finish during the next Playwright round trip.
+  await get("#run-study:enabled").waitFor();
+  const cancelled = await page.evaluate(() => {
+    const run = document.querySelector("#run-study");
+    const cancel = document.querySelector("#cancel-study");
+    run.click();
+    if (!cancel.getClientRects().length || cancel.disabled) return false;
+    cancel.click();
+    return cancel.hidden && !run.disabled &&
+      document.querySelector("#save-study").disabled &&
+      document.querySelector("#draft-study").disabled;
+  });
+  assert.ok(cancelled);
   await waitText("#project-status", "Cancelled");
   await click('[data-project="2"]');
   for (const [id, count] of [

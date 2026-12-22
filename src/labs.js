@@ -554,6 +554,9 @@ export function setupLabs(
 
   function sync() {
     $("driving-camera").value = settings.view;
+    // Navigation mounts after the initial sync. Mirror subsequent resets immediately.
+    const compactCamera = $("camera-list");
+    if (compactCamera) compactCamera.value = settings.view;
     $("course-select").value = settings.course;
     $("road-testSpeed").value = settings.testSpeed;
     $("val-testSpeed").textContent = settings.testSpeed + " km/h";
@@ -1057,7 +1060,10 @@ export function setupLabs(
     }
     if (!drive) updateSpeed(s.speed, gear);
     $("velocity").textContent = f(s.speed);
-    $("camera-list").value = p.view;
+    // A frame in flight can still carry the previous camera during a selection.
+    const menu = $("camera-list");
+    const camera = s === car ? settings.view : p.view;
+    if (menu.value !== camera) menu.value = camera;
     $("small-name").textContent =
       (ev ? "EV" : s.engine.config.model) + " · " + p.drive;
     $("small-speed").textContent = f(s.speed) + " km/h";

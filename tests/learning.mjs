@@ -16,6 +16,7 @@ try {
   const page = await browser.newPage({
     // Keep CSS layout and pointer coordinates intact on software-rendered runners.
     deviceScaleFactor: process.env.CI ? 0.5 : 1,
+    hasTouch: true,
     viewport: { width: 1366, height: 820 },
   });
   const errors = [];
@@ -106,6 +107,23 @@ try {
     ),
   );
   await click("#learn-close");
+  // Test the cached application on the smallest supported portrait layout.
+  await page.setViewportSize({ width: 320, height: 568 });
+  await g("button[data-lab=vehicle]").tap();
+  await g(".speedometer").waitFor();
+  assert.equal(await g("#camera-list").inputValue(), "Body");
+  for (const view of ["Chassis", "Body"]) {
+    await g("#camera-list").tap();
+    await g(`#camera-list option:text-is("${view}")`).tap();
+    await page.waitForFunction(
+      (expected) => ["camera-list", "driving-camera"].every(
+        (id) => document.getElementById(id).value === expected,
+      ), view,
+    );
+  }
+  const dial = await g(".speedometer").boundingBox();
+  const pad = await g(".vehicle-pad").boundingBox();
+  assert.ok(dial.width > 0 && dial.y + dial.height < pad.y);
   assert.deepEqual(errors, []);
   console.log(
     "Guided experiments, replay, wrong-answer feedback, export, offline resume, recovery and mobile navigation passed.",

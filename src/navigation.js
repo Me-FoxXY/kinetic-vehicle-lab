@@ -203,6 +203,7 @@ export function navigation() {
   };
   for (const o of id("driving-camera").options)
     id("camera-list").add(new Option(o.text, o.value));
+  id("camera-list").value = id("driving-camera").value;
   id("camera-list").onchange = (e) => {
     closeDrawers();
     id("driving-camera").value = e.target.value;
