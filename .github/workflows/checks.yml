@@ -14,20 +14,31 @@ concurrency:
 
 jobs:
   verify:
+    name: ${{ matrix.suite }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [physics, navigation, release, learning]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - name: Run physics and scene tests
+        if: matrix.suite == 'physics'
         run: npm test
       - name: Check navigation and compact layouts in Chrome
+        if: matrix.suite == 'navigation'
         run: npm run test:ui
       - name: Build and test the production app in Chrome
+        if: matrix.suite == 'release'
         run: npm run test:release
       - name: Test practice, draft recovery and offline lessons
-        run: npm run test:learn
+        if: matrix.suite == 'learning'
+        run: |
+          npm run build
+          npm run test:learn

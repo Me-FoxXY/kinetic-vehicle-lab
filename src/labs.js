@@ -1,6 +1,7 @@
 import "./labs.css";
 import { driverInput } from "./driver-input.js";
 import { profiler } from "./vehicle-profile.js";
+import { speedometer } from "./speedometer.js";
 import { vehiclePanel } from "./vehicle-panel.js";
 import { runPanel } from "./run-panel.js";
 import {
@@ -333,6 +334,7 @@ export function setupLabs(
  <dialog id="profile-progress"><strong id="profile-camera"></strong><progress id="profile-meter" max="4" aria-label="Camera run"></progress><button id="profile-cancel">Cancel</button></dialog>
  </section>`,
   );
+  const updateSpeed = speedometer();
   const updateVehicle = vehiclePanel();
   const worker = new Worker(
     new URL("./physics/lab-worker.js", import.meta.url),
@@ -536,8 +538,8 @@ export function setupLabs(
       e.ctrlKey ||
       e.altKey ||
       !mapping[e.code] ||
-      e.target.closest("input:not([type=range]),textarea") ||
-      (e.target.closest("input,select") && e.code.startsWith("Arrow")) ||
+      e.target.closest("input:not([type=range]),textarea,select") ||
+      (e.target.closest("input") && e.code.startsWith("Arrow")) ||
       document.querySelector("dialog[open]")
     )
       return;
@@ -552,6 +554,9 @@ export function setupLabs(
 
   function sync() {
     $("driving-camera").value = settings.view;
+    // Navigation mounts after the initial sync. Mirror subsequent resets immediately.
+    const compactCamera = $("camera-list");
+    if (compactCamera) compactCamera.value = settings.view;
     $("course-select").value = settings.course;
     $("road-testSpeed").value = settings.testSpeed;
     $("val-testSpeed").textContent = settings.testSpeed + " km/h";
@@ -1053,8 +1058,12 @@ export function setupLabs(
             row("Hull load", f(s.hullLoad, 0), "N") +
             row("Rollover", s.rollover ? "Detected" : "Clear");
     }
+    if (!drive) updateSpeed(s.speed, gear);
     $("velocity").textContent = f(s.speed);
-    $("camera-list").value = p.view;
+    // A frame in flight can still carry the previous camera during a selection.
+    const menu = $("camera-list");
+    const camera = s === car ? settings.view : p.view;
+    if (menu.value !== camera) menu.value = camera;
     $("small-name").textContent =
       (ev ? "EV" : s.engine.config.model) + " · " + p.drive;
     $("small-speed").textContent = f(s.speed) + " km/h";

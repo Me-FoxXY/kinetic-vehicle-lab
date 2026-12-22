@@ -4,7 +4,7 @@
 
 # Kinetic Vehicle Lab
 
-[**v1.0.0-rc.4**](docs/phase100.md) · [Simulator checks](https://github.com/Me-FoxXY/kinetic-vehicle-lab/actions/workflows/checks.yml) · [Branches](https://github.com/Me-FoxXY/kinetic-vehicle-lab/branches) · [Contributing](CONTRIBUTING.md)
+[**v1.0.0 · Stable**](https://github.com/Me-FoxXY/kinetic-vehicle-lab/releases/tag/v1.0.0) · [Simulator checks](https://github.com/Me-FoxXY/kinetic-vehicle-lab/actions/workflows/checks.yml) · [Branches](https://github.com/Me-FoxXY/kinetic-vehicle-lab/branches) · [Contributing](CONTRIBUTING.md)
 
 Inspect a firing engine, measure its output on a dynamometer and drive the resulting powertrain in a browser. Choose from **21 engine configurations** and follow the energy from fuel injection and ignition to wheel torque and vehicle motion.
 
@@ -14,7 +14,7 @@ Inspect a firing engine, measure its output on a dynamometer and drive the resul
 
 ## Quick start
 
-Use Node.js 22.12 or newer, npm and a browser with WebGL 2. Cloning the private repository requires a GitHub account with access.
+[Download the stable web build](https://github.com/Me-FoxXY/kinetic-vehicle-lab/releases/download/v1.0.0/kinetic-vehicle-lab-v1.0.0-web.zip) and [serve it locally](docs/setup.md#prebuilt-web-app), or run from source with Node.js 22.12 or newer, npm and a browser with WebGL 2.
 
 ```sh
 git clone https://github.com/Me-FoxXY/kinetic-vehicle-lab.git
@@ -26,6 +26,12 @@ npm run dev
 Open the local address printed by Vite. Keep the terminal open and press **Ctrl+C** to stop the server.
 
 On Windows, you can double-click **Start Simulator.cmd** after cloning. It installs dependencies if Vite is missing and opens the simulator. See [setup and troubleshooting](docs/setup.md) for mobile access, production builds and browser issues.
+
+## Vehicle dashboard
+
+Open **Vehicle** for the live speedometer, gear indicator and road controls. Use **Launch** to accelerate and **Brake test** to watch the dial follow ground speed through the stop. [Explore the dashboard](docs/vehicle.md#driving).
+
+![Live speedometer, gear and tyre telemetry in Vehicle](docs/vehicle.png)
 
 ## Learn by doing
 
@@ -94,7 +100,7 @@ On smaller screens, search for **Projects** in Explore. Production builds suppor
 
 ![Vehicle and engine design editor](docs/projects.png)
 
-This release candidate uses reduced-order vehicle dynamics and training values for mechanical joints. Hardware checks and independent road testing remain open.
+Version 1.0.0 is the first stable release for education and comparative simulation. It uses reduced-order vehicle dynamics and training values for mechanical joints. Hardware checks and independent road testing remain open.
 
 ## Studio and transient engine controls
 

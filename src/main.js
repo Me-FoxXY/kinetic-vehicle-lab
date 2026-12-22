@@ -1,5 +1,6 @@
 import { cycleCSV } from "./cycle-csv.js";
 import "./style.css";
+import "./select.css";
 import logo from "./kinetic.svg";
 import { setupLabs } from "./labs.js";
 import { defaults } from "./physics/engine.js";

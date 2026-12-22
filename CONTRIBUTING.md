@@ -7,6 +7,7 @@ Start with the [architecture guide](docs/architecture.md) and [model limits](doc
 | Branch | Purpose |
 | --- | --- |
 | `main` | Integrated builds that pass the release checks |
+| `release/v1.0.0` | First stable release, version metadata and browser checks |
 | `feature/engineering-91-95` | Reference calibration, engine, electrical, inspection and road calculations |
 | `feature/learning-96-98` | Practice worker, lessons, workshop, reporting and project recovery |
 | `feature/performance-99` | Renderer scheduling and worker frame limits |

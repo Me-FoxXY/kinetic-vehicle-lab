@@ -7,7 +7,7 @@
 | I want to… | Guide |
 | --- | --- |
 | Use the interactive lessons and quizzes | [Learn workspace](learn.md) |
-| Check the latest release and remaining gaps | [Phase 100](phase100.md) and [coverage review](coverage.md) |
+| Check the stable v1.0.0 release and remaining gaps | [Phase 100](phase100.md) and [coverage review](coverage.md) |
 | Follow a first experiment and understand the calculation | [One cylinder, two speeds](first-experiment.md) |
 | Review proposed lessons, unfinished work and release checks | [Plan for phases 91–100](plan-91-100.md) |
 | Compare fuel systems, charge an EV or optimize a setup | [Powertrain, dynamics and experiments](phase90.md) |

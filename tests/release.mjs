@@ -15,6 +15,8 @@ try {
   });
   console.log(channel, browser.version());
   const page = await browser.newPage({
+    // Keep CSS layout and pointer coordinates intact on software-rendered runners.
+    deviceScaleFactor: process.env.CI ? 0.5 : 1,
     viewport: { width: 1366, height: 900 },
   });
   const errors = [];
@@ -62,6 +64,16 @@ try {
   await click("#settings-close");
   await click("button[data-lab=vehicle]");
   await waitText("#road-state", "RPM");
+  await get(".speedometer").waitFor();
+  const dialMatches = () => page.evaluate(() => {
+    const speed = document.querySelector("#velocity").textContent;
+    const dial = document.querySelector(".speedometer");
+    const arc = parseFloat(dial.querySelector(".speed-trace").getAttribute("stroke-dasharray"));
+    return dial.querySelector("strong").textContent === speed &&
+      dial.querySelector(".speed-gear").textContent === document.querySelector("#gear-badge").textContent &&
+      Math.abs(arc - Math.min(Number(speed), 320)) <= 0.051;
+  });
+  assert.ok(await dialMatches());
   await click("#road-setup");
   await click("#panel-controls summary");
   await click("[data-hinge=bonnet]");
@@ -112,6 +124,7 @@ try {
   await page.waitForFunction(
     () => Number(document.querySelector("#velocity").textContent) > 4,
   );
+  assert.ok(await dialMatches());
   await click("#monitor-open");
   await click("#sound");
   await select("#sound-mix", "tyres");
@@ -134,6 +147,7 @@ try {
   await page.waitForFunction(
     () => Number(document.querySelector("#velocity").textContent) < 1,
   );
+  assert.ok(await dialMatches());
   const road = await csv("#log");
   assert.match(road, /drive_residual_J/);
   assert.ok(road.split("\n").length > 5);
@@ -239,8 +253,20 @@ try {
   );
   await click('[data-project="3"]');
   await select("#study-goal", "2");
-  await click("#run-study");
-  await click("#cancel-study");
+  // Cancel in the same browser task as the start so even a fast worker
+  // cannot finish during the next Playwright round trip.
+  await get("#run-study:enabled").waitFor();
+  const cancelled = await page.evaluate(() => {
+    const run = document.querySelector("#run-study");
+    const cancel = document.querySelector("#cancel-study");
+    run.click();
+    if (!cancel.getClientRects().length || cancel.disabled) return false;
+    cancel.click();
+    return cancel.hidden && !run.disabled &&
+      document.querySelector("#save-study").disabled &&
+      document.querySelector("#draft-study").disabled;
+  });
+  assert.ok(cancelled);
   await waitText("#project-status", "Cancelled");
   await click('[data-project="2"]');
   for (const [id, count] of [
